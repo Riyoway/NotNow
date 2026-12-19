@@ -76,7 +76,7 @@ npx skills add Riyoway/NotNow --skill notnow
 
 ## 자주 쓰는 명령
 
-터미널에서는 요약을 표시합니다. 자세한 내용은 `notnow doctor --json`으로 확인하세요. 파이프와 리디렉션의 기본 형식은 JSON입니다. 요약을 유지하려면 `--text`를 사용하세요. 훅은 항상 JSON을 반환합니다.
+터미널에서는 요약을 표시합니다. 자세한 내용은 `notnow doctor --json`으로 확인하세요. 파이프와 리디렉션의 기본 형식은 JSON입니다. 요약을 유지하려면 `--text`를 사용하세요. 훅은 항상 JSON을 반환합니다. 터미널 색상을 끄려면 `--no-color` 또는 환경 변수 `NO_COLOR=1`을 사용하세요.
 
 | 명령 | 기능 |
 | --- | --- |

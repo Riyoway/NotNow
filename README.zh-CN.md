@@ -76,7 +76,7 @@ npx skills add Riyoway/NotNow --skill notnow
 
 ## 常用命令
 
-终端默认显示摘要。使用 `notnow doctor --json` 查看完整信息。管道和重定向默认输出 JSON，添加 `--text` 可保留摘要。钩子始终返回 JSON。
+终端默认显示摘要。使用 `notnow doctor --json` 查看完整信息。管道和重定向默认输出 JSON，添加 `--text` 可保留摘要。钩子始终返回 JSON。 如需关闭终端颜色，请添加 `--no-color` 或设置环境变量 `NO_COLOR=1`。
 
 | 命令 | 作用 |
 | --- | --- |

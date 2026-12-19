@@ -26,6 +26,7 @@ const help = [
   '  notnow uninstall                   Remove managed integrations',
   '',
   'Use --json for structured output or --text for summaries. Pipes default to JSON.',
+  'Use --no-color or set NO_COLOR=1 for plain text in a terminal.',
   '',
   'Types include ' + kinds.join(', ') + '.',
   'Resume authorizes one reviewed retry. Only --now overrides active protection.',

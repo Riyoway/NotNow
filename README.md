@@ -76,7 +76,7 @@ The mode persists. Manual DND, missing-signal safeguards and the default 30-seco
 
 ## Everyday controls
 
-Terminal commands show short summaries. Use `notnow doctor --json` for full details. Pipes and redirects default to JSON. Use `--text` to keep the summary. Hooks always return JSON.
+Terminal commands show short summaries. Use `notnow doctor --json` for full details. Pipes and redirects default to JSON. Use `--text` to keep the summary. Hooks always return JSON. Use `--no-color` or set `NO_COLOR=1` to disable terminal colors.
 
 | Command | Effect |
 | --- | --- |
