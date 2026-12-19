@@ -53,8 +53,7 @@ No guarantee extends to clients that skip hooks, to every editor extension or to
 ### Skill only
 
 ```sh
-npx skills add . --skill notnow --list
-npx skills add . --skill notnow
+npx skills add Riyoway/NotNow --skill notnow
 ```
 
 This installs instructions only. It does not install the CLI, detector or hooks. For offline use copy `skills/notnow` to a supported skill directory. The built-in installer can also install just the shared skill with `notnow install --agents universal`.
