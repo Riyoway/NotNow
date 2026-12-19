@@ -76,10 +76,12 @@ npx skills add Riyoway/NotNow --skill notnow
 
 ## よく使うコマンド
 
+端末では要点だけを表示します。詳細は `notnow doctor --json` で確認できます。パイプやリダイレクトでは既定でJSONを出力します。要約を使う場合は `--text` を付けてください。フックは常にJSONを返します。
+
 | コマンド | 動作 |
 | --- | --- |
 | `notnow status` | 現在の保護理由、取得できない情報、CPU・GPU負荷、アイドル状態、保護の解除待ちを表示 |
-| `notnow check browser` | 保留リストに追加せず、実行可否と代替案をJSONで取得 |
+| `notnow check browser --json` | 保留リストに追加せず、実行可否と代替案をJSONで取得 |
 | `notnow dnd on --reason streaming --for 2h` | 配信中として2時間保護。時間を省略すると手動で解除するまで継続 |
 | `notnow dnd off` | 手動の保護を解除。自動検出は継続 |
 | `notnow disable` / `notnow enable` | 実行前の制御を無効化・有効化。無効中は保留中のフックによる制限も解除 |

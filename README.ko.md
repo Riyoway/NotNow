@@ -76,10 +76,12 @@ npx skills add Riyoway/NotNow --skill notnow
 
 ## 자주 쓰는 명령
 
+터미널에서는 요약을 표시합니다. 자세한 내용은 `notnow doctor --json`으로 확인하세요. 파이프와 리디렉션의 기본 형식은 JSON입니다. 요약을 유지하려면 `--text`를 사용하세요. 훅은 항상 JSON을 반환합니다.
+
 | 명령 | 기능 |
 | --- | --- |
 | `notnow status` | 보호 사유, 확인할 수 없는 신호, CPU/GPU 부하, 유휴 상태, 보호 해제 대기 상태 표시 |
-| `notnow check browser` | 보류 목록에 추가하지 않고 허용 또는 보류 결정과 대안을 JSON으로 확인 |
+| `notnow check browser --json` | 보류 목록에 추가하지 않고 허용 또는 보류 결정과 대안을 JSON으로 확인 |
 | `notnow dnd on --reason streaming --for 2h` | 방송 중으로 설정해 2시간 동안 보호. 기간을 생략하면 수동 해제 시까지 유지 |
 | `notnow dnd off` | 수동 보호 해제. 자동 감지는 계속 적용 |
 | `notnow disable` / `notnow enable` | 도구 실행 제어 중지 또는 복원. 중지하면 훅이 보류한 작업의 제한도 해제 |

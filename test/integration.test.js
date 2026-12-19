@@ -118,6 +118,17 @@ test('deferred hooks persist without a raw command, accept a fresh matching retr
   run('dnd','off')
 })
 
+test('text and JSON flags apply to CLI output without changing hook responses', () => {
+  const data=run('pending','--json')
+  assert.ok(Array.isArray(data))
+  const text=invoke(['pending','--text'],undefined,{...process.env,NOTNOW_HOME:path.join(root,'empty')})
+  assert.equal(text.status,0)
+  assert.match(text.stdout,/No matching operations/)
+  assert.throws(()=>JSON.parse(text.stdout))
+  const result=invoke(['hook','codex','PreToolUse'],JSON.stringify(payload('format','git status')))
+  assert.deepEqual(JSON.parse(result.stdout),{})
+})
+
 test('invalid inputs produce clean hook responses and never turn into approval', () => {
   const invalid = 'private invalid input'
   const result = invoke(['hook','codex','PreToolUse'],invalid)

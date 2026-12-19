@@ -13,7 +13,7 @@ Honor activities the user tells you about even if detection misses them. For a r
 ## Before a disruptive step
 
 1. Prefer files, logs, an API, a small test, a background process or an isolated headless browser. Leave the user's tabs, window focus, pointer, keyboard and clipboard alone. Prefer DOM inspection or a page-only screenshot in isolation to desktop capture. Avoid OS popups.
-2. Run `notnow check KIND` with `browser`, `gui`, `input`, `focus`, `capture`, `notification` or `heavy` immediately before a necessary disruptive operation. Read the JSON decision. An allow result only clears this activity check.
+2. Run `notnow check KIND --json` with `browser`, `gui`, `input`, `focus`, `capture`, `notification` or `heavy` immediately before a necessary disruptive operation. Read the JSON decision. An allow result only clears this activity check.
 3. On defer, try a quiet alternative. If the original step is still necessary, use `notnow defer KIND --agent NAME --task TASK --intent "Short description"` from the task directory. Use a stable non-sensitive agent name and task label. Add `--depends ID,ID` for prerequisites. Never put commands, URLs, customer data or credentials in labels. If a hook already deferred the step, keep its ID and do not create a second entry.
 4. Continue independent work. Do not evade a denial by changing tools, disabling protection or retrying in a loop. Do not infer consent from idle time. If the CLI is missing or fails, prefer quiet methods, retain the outstanding step in the conversation and disclose that local protection or persistence is unavailable.
 

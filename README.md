@@ -76,10 +76,12 @@ The mode persists. Manual DND, missing-signal safeguards and the default 30-seco
 
 ## Everyday controls
 
+Terminal commands show short summaries. Use `notnow doctor --json` for full details. Pipes and redirects default to JSON. Use `--text` to keep the summary. Hooks always return JSON.
+
 | Command | Effect |
 | --- | --- |
 | `notnow status` | Sample activity, show reasons, missing signals, CPU/GPU, idle and cooldowns |
-| `notnow check browser` | Get a JSON allow/defer decision and a suggested alternative, with no new queue entry |
+| `notnow check browser --json` | Get a JSON allow/defer decision and a suggested alternative, with no new queue entry |
 | `notnow dnd on --reason streaming --for 2h` | Protect the desktop explicitly. Omit the duration for indefinite protection |
 | `notnow dnd off` | Clear the manual override. Other signals still apply |
 | `notnow disable` / `notnow enable` | Bypass or restore the tool gate. Disabling also bypasses pending hook restrictions |

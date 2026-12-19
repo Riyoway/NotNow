@@ -76,10 +76,12 @@ npx skills add Riyoway/NotNow --skill notnow
 
 ## 常用命令
 
+终端默认显示摘要。使用 `notnow doctor --json` 查看完整信息。管道和重定向默认输出 JSON，添加 `--text` 可保留摘要。钩子始终返回 JSON。
+
 | 命令 | 作用 |
 | --- | --- |
 | `notnow status` | 检查当前活动，显示保护原因、缺失的信号、CPU/GPU 负载、空闲状态和冷却期 |
-| `notnow check browser` | 以 JSON 返回允许或暂缓的决定及替代建议，不新增待处理项 |
+| `notnow check browser --json` | 以 JSON 返回允许或暂缓的决定及替代建议，不新增待处理项 |
 | `notnow dnd on --reason streaming --for 2h` | 以直播为由手动开启两小时保护。省略时长则持续到手动关闭 |
 | `notnow dnd off` | 解除手动保护，自动检测仍然生效 |
 | `notnow disable` / `notnow enable` | 停用或恢复工具调用控制。停用时也会绕过待处理项的钩子限制 |

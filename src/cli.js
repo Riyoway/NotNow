@@ -25,6 +25,8 @@ const help = [
   '  notnow claim ID --agent NAME --task LABEL',
   '  notnow uninstall                   Remove managed integrations',
   '',
+  'Use --json for structured output or --text for summaries. Pipes default to JSON.',
+  '',
   'Types include ' + kinds.join(', ') + '.',
   'Resume authorizes one reviewed retry. Only --now overrides active protection.',
   'No command executes deferred work. Durations use s, m, h or d.'
