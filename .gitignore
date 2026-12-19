@@ -1,0 +1,14 @@
+node_modules/
+*.exe
+*.pdb
+*.tgz
+.notnow/
+coverage/
+/.private/
+/dist/
+/docs/research*
+/assets/*
+!/assets/notnow.gif
+.env
+.env.*
+*.log

@@ -1,0 +1,61 @@
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import os from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { randomUUID } from 'node:crypto'
+import { digest, ensure, file, home, readJson, writeJson } from './store.js'
+
+const source = fileURLToPath(new URL('../native/Probe.cs', import.meta.url))
+const exe = file('probe.exe')
+const info = file('probe.json')
+const windows = process.platform === 'win32'
+const wsl = process.platform === 'linux' && /microsoft/i.test(os.release())
+export const platform = windows ? 'windows' : wsl ? 'wsl' : process.platform
+const hash = target => digest(fs.readFileSync(target))
+const options = { windowsHide: true, shell: false, encoding: 'utf8', maxBuffer: 65536 }
+
+export function probeStatus() {
+  if (!windows && !wsl) return 'unsupported'
+  if (!fs.existsSync(exe) || !fs.existsSync(info)) return wsl ? 'set a shared NOTNOW_HOME and run setup on Windows' : 'run setup'
+  const meta = readJson(info)
+  if (meta.source !== hash(source) || meta.binary !== hash(exe)) return 'probe changed, run setup on Windows'
+  return 'ready'
+}
+
+export function setup() {
+  if (!windows) return probeStatus()
+  ensure(home)
+  const root = process.env.SystemRoot
+  const net = path.join(root, 'Microsoft.NET', 'Framework64', 'v4.0.30319')
+  const win = path.join(root, 'System32', 'WinMetadata')
+  const tmp = file('probe-' + randomUUID() + '.exe')
+  const refs = ['System.Runtime.WindowsRuntime.dll', 'System.Runtime.dll',
+    'System.Runtime.InteropServices.WindowsRuntime.dll', 'System.Web.Extensions.dll']
+    .map(lib => path.join(net, lib)).concat(['Windows.Media.winmd', 'Windows.Foundation.winmd'].map(lib => path.join(win, lib)))
+  try {
+    const result = spawnSync(path.join(net, 'csc.exe'), [
+      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source
+    ], { ...options, cwd: home, timeout: 30000 })
+    if (result.status !== 0) throw Error('Could not build the Windows probe. ' +
+      (result.error?.message || result.stdout || result.stderr))
+    fs.renameSync(tmp, exe)
+    writeJson(info, { source: hash(source), binary: hash(exe) })
+    return probeStatus()
+  } finally {
+    fs.rmSync(tmp, { force: true })
+  }
+}
+
+export function sample(settings, pressure = false) {
+  const status = probeStatus()
+  if (status !== 'ready') return { unavailable: status }
+  const { games, meetingApps, broadcastApps } = settings
+  const r = spawnSync(exe, [], { ...options, cwd: home, timeout: 2500,
+    input: JSON.stringify({ games, meetingApps, broadcastApps, pressure }) })
+  if (r.status !== 0) return { unavailable: r.error?.code || 'probe failed' }
+  try {
+    const raw = JSON.parse(r.stdout)
+    return raw && typeof raw === 'object' ? raw : { unavailable: 'invalid sample' }
+  } catch { return { unavailable: 'invalid sample' } }
+}

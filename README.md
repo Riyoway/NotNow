@@ -1,0 +1,118 @@
+<p align="center">
+  <img src="assets/notnow.gif" width="144" height="144" alt="NotNow — a raised hand with a blinking pause symbol">
+</p>
+
+<h1 align="center">NotNow</h1>
+
+<p align="center"><strong>AI agents should know when to leave you alone.</strong></p>
+
+NotNow is a local CLI, a set of pre-tool hooks and an English [Agent Skill](skills/notnow/SKILL.md). It lets an agent keep editing code or running small tests while deferring a visible browser, keyboard input, a desktop screenshot or a heavy build.
+
+For example, during a fullscreen game, a supported hook can deny a headed Playwright test, save a reviewable operation and suggest a headless run. Closing the game never executes the postponed test. You decide whether to return to it.
+
+**Windows and WSL** · [MIT](LICENSE) · No runtime npm dependencies · No telemetry or background service
+
+## Quick start on Windows
+
+Use a trusted local checkout, x64 Windows 10/11 with .NET Framework 4.8 and Windows Runtime metadata, and Node.js 20.10 or newer. Node 22 was tested. The compiler ships with supported Windows installations. No global installation is necessary to inspect the CLI.
+
+```powershell
+git clone https://github.com/Riyoway/NotNow.git
+cd NotNow
+node .\bin\notnow.js help
+node .\bin\notnow.js doctor
+```
+
+To put the executable on your PATH, run the following from this directory with a user-writable npm prefix. Keep this checkout in place while the hooks refer to it. This is an unpublished local package.
+
+```powershell
+npm install --global .
+notnow setup
+notnow install --agents codex,claude
+notnow doctor
+```
+
+* `setup` compiles the Windows probe locally and writes a starter configuration if absent. Windows `install` also prepares a missing probe. No administrator rights are needed for the integrations.
+* Omit `--agents` to select all detected clients. Inspect `doctor` beforehand. Detection uses profile directories and command names on PATH. Stale directories may remain after a client is removed.
+* Restart clients. In Codex, open `/hooks`, inspect the two commands and trust them if appropriate. Review the hooks in Claude Code and approve any required settings prompts. Hooks depend on local client support, trust and permissions. A configured file alone cannot prove a hook ran.
+* For a safe smoke test, turn on `notnow dnd on --for 5m` and ask the agent to run only the harmless shell command `echo notnow-test --headed`. The flag triggers the visible-browser recognizer. Check `notnow pending` for its ID, use `notnow cancel ID`, then `notnow dnd off`. Never use an actual disruptive command to test a new integration.
+* Without a global npm installation, substitute `node <absolute-path-to-bin/notnow.js>` for `notnow`. The skill expects the executable on PATH. Do not use an unverified registry package named `notnow`.
+
+### Hosts
+
+| Client | Tool gate | Review in conversation |
+| --- | --- | --- |
+| Codex CLI, Claude Code | PreToolUse denial, tested with real local CLIs and synthetic model replies | UserPromptSubmit context |
+| Gemini CLI | BeforeTool denial, protocol tested | BeforeAgent context |
+| Cursor version 1 hooks | preToolUse denial, protocol tested | Manual |
+| GitHub Copilot CLI | preToolUse denial, protocol tested | Manual |
+| OpenCode, Cline, Windsurf, legacy Roo Code and other skill readers | Advisory skill only | Manual |
+
+No guarantee extends to clients that skip hooks, to every editor extension or to desktop applications from the same vendor. See [integration details](docs/integrations.md) for exact locations, fallback steps and the WSL setup.
+
+### Skill only
+
+```sh
+npx skills add . --skill notnow --list
+npx skills add . --skill notnow
+```
+
+This installs instructions only. It does not install the CLI, detector or hooks. For offline use copy `skills/notnow` to a supported skill directory. The built-in installer can also install just the shared skill with `notnow install --agents universal`.
+
+## Everyday controls
+
+| Command | Effect |
+| --- | --- |
+| `notnow status` | Sample activity, show reasons, missing signals, CPU/GPU, idle and cooldowns |
+| `notnow check browser` | Get a JSON allow/defer decision and a suggested alternative, with no new queue entry |
+| `notnow dnd on --reason streaming --for 2h` | Protect the desktop explicitly. Omit the duration for indefinite protection |
+| `notnow dnd off` | Clear the manual override. Other signals still apply |
+| `notnow disable` / `notnow enable` | Bypass or restore the tool gate. Disabling also bypasses pending hook restrictions |
+| `notnow pending` / `notnow pending --all` | Review outstanding work or include closed items |
+| `notnow config` | Show the configuration path and effective options |
+| `notnow doctor` | Inspect profile detection, hook registrations, probe readiness and errors |
+| `notnow uninstall` | Remove managed integrations in the current profile, preserving edits, shared state and preferences |
+
+Use `manual`, `game`, `meeting`, `video`, `sharing` or `streaming` as DND reasons. Duration suffixes are `s`, `m`, `h` and `d`. A JSON `defer` decision is a successful check with exit status zero. Inspect the decision field. CLI errors return nonzero.
+
+## Return to a postponed operation
+
+Replace `ID` with the identifier shown by `pending`. The following choices are alternatives.
+
+| Choice | Command | Behavior |
+| --- | --- | --- |
+| Immediately | `notnow resume ID --now` | Explicitly override protection for one matching retry within 60 seconds |
+| When clear | `notnow resume ID --after` or `notnow resume ID` | Wait up to 24 hours for observed clearance, then permit a matching retry for 30 minutes by default |
+| Later | `notnow resume ID --in 30m` | Begin a 30-minute approval window in half an hour. Activity checks still apply |
+| Indefinitely | `notnow hold ID` | Keep the item without reminders. Use `notnow remind ID` to restore pending review |
+| Skip or cancel | `notnow skip ID` or `notnow cancel ID` | Close the item and suppress matching retries for that task |
+
+For hook records, return to the original agent, session and directory. Review the intended step, current permissions and task context, then request a fresh matching call. Changed arguments or a new session do not inherit approval. If the call succeeds, run `notnow done ID`. An issued record means the gate released the request. Host policy can still deny it. Use `hold` after failure and review before approving another attempt.
+
+For advisory clients, record a **short non-sensitive intent** in the project directory. Reuse the same agent and task labels when claiming it. For example, the sequence below is split across a deferral, a later user decision and a fresh check.
+
+```sh
+notnow defer browser --agent opencode --task checkout --intent "Review interactive checkout"
+notnow pending
+notnow resume ID --after
+notnow claim ID --agent opencode --task checkout
+```
+
+Only after an allow decision should the agent perform the reviewed operation and mark it done. Add `--depends ID,ID` to defer until prerequisite items are done. A manual claim does not override a native gate. Use the hook's existing record if available.
+
+**No replay or timer execution.** NotNow never stores executable jobs, wakes an agent, sends a popup or replays a shell command. It can add a reminder to a later user turn. On clients without that facility, ask the agent to check pending work the next time you speak. Claims and approvals rely on cooperating agents and the local user's authority. They are not a separate authentication system.
+
+## What it can miss
+
+Detection runs on demand. A window switch between samples can be missed. Media can include music, microphone activity can include recording, and a fullscreen app may be unrelated to gaming. Muted calls, shares and streams can go undetected. Use explicit DND for important sessions. This does not toggle or mirror Windows Do Not Disturb.
+
+The classifier recognizes common tool names and shell patterns. Opaque scripts, nested automation, indirect launches, already-running jobs and host UI changes can escape it. Headless defaults can be changed by project configuration. Verify the actual test configuration. A hook neither controls arbitrary desktop software nor throttles running processes.
+
+## Further reading
+
+* [Architecture, privacy and configuration](docs/architecture.md)
+* [Agent installation, interoperability and removal](docs/integrations.md)
+* [Validation and measured overhead](docs/testing.md)
+* [MIT license](LICENSE)
+
+**Don't stop working. Just stop interrupting.**
