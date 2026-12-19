@@ -10,7 +10,8 @@
   "engines": { "node": ">=20.10" },
   "files": [
     "assets/notnow.gif", "bin", "src", "native", "skills", "scripts", "test",
-    "docs/architecture.md", "docs/integrations.md", "docs/testing.md", "LICENSE", "README.md"
+    "docs/architecture.md", "docs/integrations.md", "docs/testing.md", "LICENSE",
+    "README.md", "README.ja.md", "README.ko.md", "README.zh-CN.md"
   ],
   "scripts": {
     "test": "node --test",

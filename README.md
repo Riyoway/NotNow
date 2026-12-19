@@ -4,6 +4,8 @@
 
 <h1 align="center">NotNow</h1>
 
+<p align="center"><strong>English</strong> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a></p>
+
 <p align="center"><strong>AI agents should know when to leave you alone.</strong></p>
 
 NotNow is a local CLI, a set of pre-tool hooks and an English [Agent Skill](skills/notnow/SKILL.md). It lets an agent keep editing code or running small tests while deferring a visible browser, keyboard input, a desktop screenshot or a heavy build.
