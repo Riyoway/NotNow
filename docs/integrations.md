@@ -36,7 +36,7 @@ Cursor, Copilot CLI, OpenCode, Cline, Windsurf, legacy Roo and generic skill rea
 export NOTNOW_HOME=/mnt/c/Users/Alex/.notnow
 npm install --global .
 notnow doctor
-notnow install --agents codex,claude
+notnow install --agents "codex,claude"
 ```
 
 3. Use the appropriate native installer in each environment. Windows and WSL have separate integration ledgers. WSL uses the Windows helper through executable interoperability. The queue and DND switch are shared. Approve and claim in the originating environment so paths and directory identities match. Run the same version on both sides. A binary/source mismatch needs Windows setup again.

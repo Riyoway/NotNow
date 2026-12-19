@@ -30,7 +30,7 @@ node .\bin\notnow.js doctor
 ```powershell
 npm install --global .
 notnow setup
-notnow install --agents codex,claude
+notnow install --agents "codex,claude"
 notnow doctor
 ```
 

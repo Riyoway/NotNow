@@ -133,6 +133,21 @@ test('invalid inputs produce clean hook responses and never turn into approval',
   assert.deepEqual(read(path.join(broken,'state.json')),{version:2})
 })
 
+test('install accepts PowerShell npm shim lists and rejects empty or invalid selections', () => {
+  const selected = ['codex','claude']
+  assert.deepEqual(run('install','--agents','codex claude').agents,selected)
+  for (const list of ['codex,claude','codex, claude',' codex  claude ']) {
+    const repeat = run('install','--agents',list)
+    assert.deepEqual(repeat.agents,selected)
+    assert.deepEqual(repeat.added,[])
+  }
+  run('uninstall')
+  for (const list of ['', ' , ', 'codex invalid']) {
+    assert.notEqual(invoke(['install','--agents',list]).status,0)
+    assert.equal(fs.existsSync(path.join(profile,'.codex/hooks.json')),false)
+  }
+})
+
 test('install preserves unrelated hooks and skills across auto-detection, repeats, edits and uninstall', () => {
   const codex = path.join(profile,'.codex/hooks.json')
   const claude = path.join(profile,'.claude/settings.json')

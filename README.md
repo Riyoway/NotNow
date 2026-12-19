@@ -30,7 +30,7 @@ To put the executable on your PATH, run the following from this directory with a
 ```powershell
 npm install --global .
 notnow setup
-notnow install --agents codex,claude
+notnow install --agents "codex,claude"
 notnow doctor
 ```
 

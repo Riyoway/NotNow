@@ -11,7 +11,7 @@ const help = [
   'NotNow  |  Keep working without interrupting the desktop.',
   '',
   '  notnow setup                       Prepare the local activity probe',
-  '  notnow install [--agents LIST]     Auto-detect or specify comma-separated agents',
+  '  notnow install [--agents LIST]     Auto-detect or specify --agents "codex,claude"',
   '  notnow doctor | status | config    Inspect integrations, activity or settings',
   '  notnow enable | disable            Switch protection on or off',
   '  notnow mode all|game|fullscreen|game-or-fullscreen|game-pointer',
@@ -96,7 +96,11 @@ export function run(command, args) {
   }
   if (command === 'install') {
     const [, options] = parse(args, 0, ['agents'])
-    return install(options.agents?.split(','))
+    // PowerShell can pass an unquoted comma list through npm's .ps1 shim as one space-joined argument.
+    if (options.agents === undefined) return install()
+    const agents = options.agents.split(/[,\s]+/).filter(Boolean)
+    if (!agents.length) throw Error('Specify at least one agent with --agents.')
+    return install(agents)
   }
   if (command === 'uninstall') { parse(args, 0); return uninstall() }
   if (command === 'config') return { path: file('config.json'), settings: config() }

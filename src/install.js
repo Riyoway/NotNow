@@ -131,7 +131,7 @@ function planHooks(agent, target) {
 export function install(selected) {
   return locked('install', () => {
     const agents = selected || inventory().filter(a => a.detected).map(a => a.agent)
-    if (!agents.length) throw Error('No agents detected. Specify --agents codex,claude or --agents universal.')
+    if (!agents.length) throw Error('No agents detected. Specify --agents "codex,claude" or --agents universal.')
     const entries = readJson(ledger, [])
     const seen = new Set(entries.map(e => e.path))
     const plans = []
