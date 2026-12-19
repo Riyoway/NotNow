@@ -60,6 +60,20 @@ npx skills add Riyoway/NotNow --skill notnow
 
 導入されるのは指示書だけです。CLI、検出プログラム、フックは別途必要です。オフラインでは `skills/notnow` を対応するSkillフォルダにコピーします。CLIがあれば `notnow install --agents universal` でも共通のSkillだけを導入できます。
 
+## ゲーム中や全画面表示中だけ保護する
+
+更新後はWindows側で `notnow setup` を実行し、検出プログラムを作り直してください。`notnow games` でSteam・Epicのインストール先の件数を確認できます。タイトル名は表示しません。次のどれかを選び、`notnow status` で状態を確認します。
+
+| コマンド | 自動保護が始まる条件 |
+| --- | --- |
+| `notnow mode game` | 認識したゲームが最前面にある。ウィンドウ表示も対象 |
+| `notnow mode fullscreen` | 最前面のアプリがモニター全体を覆っている。ボーダーレスも対象 |
+| `notnow mode game-or-fullscreen` | 上のどちらかに該当する |
+| `notnow mode game-pointer` | 認識したゲームが最前面にあり、かつマウスポインターがそのウィンドウ上にある |
+| `notnow mode all` | 動画や通話、直近の入力なども含む既定の判定に戻す |
+
+設定は保存されます。手動保護、検出不能時の保護、既定の30秒間の解除猶予は引き続き有効です。ゲーム以外のソフトが含まれる場合もあります。未検出のゲームは設定の `games` に実行ファイル名を追加できます。手動登録だけで照合する場合は `autoGames` を false にします。
+
 ## よく使うコマンド
 
 | コマンド | 動作 |

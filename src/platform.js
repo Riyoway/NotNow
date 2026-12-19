@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto'
 import { digest, ensure, file, home, readJson, writeJson } from './store.js'
 
 const source = fileURLToPath(new URL('../native/Probe.cs', import.meta.url))
+const catalog = fileURLToPath(new URL('../native/GameCatalog.cs', import.meta.url))
+const sourceHash = () => digest(hash(source) + hash(catalog))
 const exe = file('probe.exe')
 const info = file('probe.json')
 const windows = process.platform === 'win32'
@@ -19,7 +21,7 @@ export function probeStatus() {
   if (!windows && !wsl) return 'unsupported'
   if (!fs.existsSync(exe) || !fs.existsSync(info)) return wsl ? 'set a shared NOTNOW_HOME and run setup on Windows' : 'run setup'
   const meta = readJson(info)
-  if (meta.source !== hash(source) || meta.binary !== hash(exe)) return 'probe changed, run setup on Windows'
+  if (meta.source !== sourceHash() || meta.binary !== hash(exe)) return 'probe changed, run setup on Windows'
   return 'ready'
 }
 
@@ -35,24 +37,24 @@ export function setup() {
     .map(lib => path.join(net, lib)).concat(['Windows.Media.winmd', 'Windows.Foundation.winmd'].map(lib => path.join(win, lib)))
   try {
     const result = spawnSync(path.join(net, 'csc.exe'), [
-      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source
+      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source, catalog
     ], { ...options, cwd: home, timeout: 30000 })
     if (result.status !== 0) throw Error('Could not build the Windows probe. ' +
       (result.error?.message || result.stdout || result.stderr))
     fs.renameSync(tmp, exe)
-    writeJson(info, { source: hash(source), binary: hash(exe) })
+    writeJson(info, { source: sourceHash(), binary: hash(exe) })
     return probeStatus()
   } finally {
     fs.rmSync(tmp, { force: true })
   }
 }
 
-export function sample(settings, pressure = false) {
+export function sample(settings, pressure = false, inventory = false) {
   const status = probeStatus()
   if (status !== 'ready') return { unavailable: status }
-  const { games, meetingApps, broadcastApps } = settings
+  const { games, meetingApps, broadcastApps, mode, autoGames } = settings
   const r = spawnSync(exe, [], { ...options, cwd: home, timeout: 2500,
-    input: JSON.stringify({ games, meetingApps, broadcastApps, pressure }) })
+    input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory }) })
   if (r.status !== 0) return { unavailable: r.error?.code || 'probe failed' }
   try {
     const raw = JSON.parse(r.stdout)

@@ -14,8 +14,9 @@ The Node tests need no package downloads. The skills CLI discovery check may fet
 
 | Check | Result |
 | --- | --- |
-| Windows automated suite | 20 passed, zero skipped |
-| WSL automated suite | 18 passed, two Windows-specific checks skipped |
+| Windows automated suite | 24 passed, zero skipped after adding game modes |
+| WSL automated suite | Earlier baseline before game modes. 18 passed, two Windows-specific checks skipped |
+| Game modes | Windows catalog tests use synthetic Steam and Epic metadata, secondary libraries, malformed data and path boundaries. A live Steam installation was detected. Pointer and focus combinations were tested with synthetic signals |
 | Windows helper | .NET Framework compilation, live input and shell readings, media and capture-session flags, CPU and GPU values observed. Identity-free value types checked. Tampered binary refused |
 | Windows–WSL interop | Linux Node invoked the Windows executable. A timed DND setting written on Windows was visible in WSL. A record created by WSL was readable on Windows |
 | Concurrent work | Eight concurrent deferrals collapsed into five distinct tasks. Two simultaneous claims yielded one release |

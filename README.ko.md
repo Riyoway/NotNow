@@ -60,6 +60,20 @@ npx skills add Riyoway/NotNow --skill notnow
 
 이 명령은 지침만 설치합니다. CLI, 감지 프로그램, 훅은 별도로 설치해야 합니다. 오프라인에서는 `skills/notnow` 폴더를 클라이언트가 지원하는 Skill 디렉터리에 복사하세요. CLI가 있다면 `notnow install --agents universal`로 공용 Skill만 설치할 수도 있습니다.
 
+## 게임 또는 전체 화면에서만 보호하기
+
+업데이트 후 Windows에서 `notnow setup`을 실행해 감지 프로그램을 다시 빌드하세요. `notnow games`는 게임 이름 없이 Steam과 Epic 설치 폴더 수만 표시합니다. 모드를 하나 선택한 뒤 `notnow status`로 확인하세요.
+
+| 명령 | 자동 보호 시작 조건 |
+| --- | --- |
+| `notnow mode game` | 인식된 게임이 활성 창일 때. 창 모드 포함 |
+| `notnow mode fullscreen` | 활성 창이 모니터 전체를 덮을 때. 테두리 없는 전체 화면 포함 |
+| `notnow mode game-or-fullscreen` | 위 조건 중 하나라도 충족할 때 |
+| `notnow mode game-pointer` | 인식된 게임이 활성 창이고 마우스 포인터도 해당 창 위에 있을 때 |
+| `notnow mode all` | 미디어, 통화, 최근 입력까지 포함하는 기본 모드로 복원 |
+
+선택한 모드는 저장됩니다. 수동 보호, 감지 실패 시 보호, 기본 30초의 해제 유예 시간은 계속 적용됩니다. 게임이 아닌 소프트웨어도 감지될 수 있습니다. 누락된 게임은 `games`에 실행 파일 이름을 추가하세요. 직접 등록한 항목만 확인하려면 `autoGames`를 false로 설정하세요.
+
 ## 자주 쓰는 명령
 
 | 명령 | 기능 |

@@ -13,6 +13,24 @@ internal static class Probe {
     [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint size, tick; }
     [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] struct Point { public int x,y; }
+    [DllImport("user32")] static extern bool GetCursorPos(out Point pt);
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(Point pt);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("kernel32")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    static extern bool QueryFullProcessImageNameW(IntPtr handle, uint flags, System.Text.StringBuilder path, ref int size);
+
+    static string ImagePath(int pid) {
+        var handle = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (handle == IntPtr.Zero) return null;
+        try {
+            var buf = new System.Text.StringBuilder(32768);
+            int size = buf.Capacity;
+            return QueryFullProcessImageNameW(handle, 0, buf, ref size) ? buf.ToString() : null;
+        } finally { CloseHandle(handle); }
+    }
     [DllImport("user32")] static extern IntPtr GetShellWindow();
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Rect r);
@@ -88,11 +106,27 @@ internal static class Probe {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
         var h = GetForegroundWindow();
         if (h == IntPtr.Zero) return;
+        if (options.mode == "game-pointer") {
+            Point pt;
+            if (GetCursorPos(out pt)) {
+                var hit = WindowFromPoint(pt);
+                var root = GetAncestor(h, 2); // GA_ROOT includes child windows of the game.
+                if (hit != IntPtr.Zero && root != IntPtr.Zero) data["pointerInside"] = GetAncestor(hit, 2) == root;
+            }
+        }
         int pid;
         GetWindowThreadProcessId(h, out pid);
         string name;
         using (var process = Process.GetProcessById(pid)) name = process.ProcessName.ToLowerInvariant();
-        data["game"] = Array.IndexOf(options.games, name) >= 0;
+        bool game = Array.IndexOf(options.games, name) >= 0;
+        if (!game && options.autoGames && options.mode != "fullscreen") {
+            string path = ImagePath(pid);
+            if (path != null) {
+                var catalog = GameCatalog.Detect(path);
+                game = catalog.SteamCount + catalog.EpicCount > 0;
+            } else data["gamePathUnavailable"] = true;
+        }
+        data["game"] = game;
         data["broadcast"] = Array.IndexOf(options.broadcastApps, name) >= 0;
         data["meeting"] = Array.IndexOf(options.meetingApps, name) >= 0;
         Rect r;
@@ -158,7 +192,8 @@ internal static class Probe {
 
     public class Options {
         public string[] games, broadcastApps, meetingApps;
-        public bool pressure;
+        public string mode;
+        public bool pressure, autoGames, inventory;
     }
 
     [MTAThread]
@@ -167,13 +202,22 @@ internal static class Probe {
         var json = new JavaScriptSerializer();
         var options = json.Deserialize<Options>(Console.In.ReadToEnd());
         var data = new Dictionary<string,object>();
+        if (options.inventory) {
+            var catalog = GameCatalog.Detect(null);
+            data["steam"] = catalog.SteamCount;
+            data["epic"] = catalog.EpicCount;
+            Console.WriteLine(json.Serialize(data));
+            return;
+        }
         LastInput input = new LastInput {size = 8};
         if (GetLastInputInfo(ref input)) data["idleMs"] = unchecked((uint)Environment.TickCount - input.tick);
         int state;
         if (SHQueryUserNotificationState(out state) == 0) data["shell"] = state;
         try { Foreground(data, options); } catch (Exception) {}
-        try { data["microphone"] = CaptureActive(); } catch (Exception) {}
-        try { data["media"] = Playing(); } catch (Exception) {}
+        if (options.mode == "all") {
+            try { data["microphone"] = CaptureActive(); } catch (Exception) {}
+            try { data["media"] = Playing(); } catch (Exception) {}
+        }
         if (options.pressure) try { Pressure(data); } catch (Exception) {}
         Console.WriteLine(json.Serialize(data));
     }

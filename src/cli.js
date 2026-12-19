@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { parseArgs } from 'node:util'
 import { activity, policy } from './activity.js'
 import { config, defaults, kinds, suggestions } from './config.js'
-import { file, home, transaction, loadState, writeJson } from './store.js'
+import { file, home, transaction, loadState, readJson, writeJson, locked } from './store.js'
 import { claim, closed, context, decide, expire, gate, intent, summary } from './queue.js'
 import { platform, probeStatus, setup, sample } from './platform.js'
 import { install, inventory, uninstall } from './install.js'
@@ -14,6 +14,8 @@ const help = [
   '  notnow install [--agents LIST]     Auto-detect or specify comma-separated agents',
   '  notnow doctor | status | config    Inspect integrations, activity or settings',
   '  notnow enable | disable            Switch protection on or off',
+  '  notnow mode all|game|fullscreen|game-or-fullscreen|game-pointer',
+  '  notnow games                       Count Steam and Epic install folders',
   '  notnow dnd on [--for 1h] [--reason meeting] | dnd off',
   '  notnow check KIND                  Get a decision without adding work',
   '  notnow defer KIND --intent TEXT --agent NAME --task LABEL [--depends ID,ID]',
@@ -70,6 +72,22 @@ function doctor() {
 export function run(command, args) {
   if (['help','--help','-h'].includes(command)) return help
   if (command === 'doctor') return doctor()
+  if (command === 'mode') {
+    const [mode] = parse(args, 1)
+    return locked('config', () => {
+      const target = file('config.json')
+      const data = readJson(target, {})
+      config(data)
+      config({ ...data, mode })
+      writeJson(target, { ...data, mode })
+      return { mode }
+    })
+  }
+  if (command === 'games') {
+    parse(args, 0)
+    const cfg = config()
+    return { autoGames: cfg.autoGames, ...sample(cfg, false, true) }
+  }
   if (command === 'setup') {
     parse(args, 0)
     const probe = setup()
@@ -113,7 +131,7 @@ export function run(command, args) {
   const [arg, options] = command === 'defer' ? parse(args, 1, ['agent','task','intent','depends']) :
     command === 'claim' ? parse(args, 1, ['agent','task']) : parse(args, command === 'status' ? 0 : 1)
   if (['check','defer'].includes(command) && !kinds.includes(arg)) throw Error('Unknown operation type. Run notnow help.')
-  const pressure = command === 'status' || command === 'claim' || arg === 'heavy'
+  const pressure = command === 'status' || (cfg.mode === 'all' && (command === 'claim' || arg === 'heavy'))
   const raw = sample(cfg, pressure)
   return transaction(state => {
     const now = Date.now()

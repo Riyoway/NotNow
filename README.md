@@ -60,6 +60,20 @@ npx skills add Riyoway/NotNow --skill notnow
 
 This installs instructions only. It does not install the CLI, detector or hooks. For offline use copy `skills/notnow` to a supported skill directory. The built-in installer can also install just the shared skill with `notnow install --agents universal`.
 
+## Game and fullscreen protection
+
+After updating, run `notnow setup` on Windows to rebuild the detector. Run `notnow games` to count Steam and Epic install folders without listing titles. Choose one mode and check it with `notnow status`.
+
+| Command | Start automatic protection when… |
+| --- | --- |
+| `notnow mode game` | A recognized game is in the foreground, including windowed games |
+| `notnow mode fullscreen` | A foreground app fills the monitor, including borderless apps |
+| `notnow mode game-or-fullscreen` | Either condition holds |
+| `notnow mode game-pointer` | A recognized game is in the foreground **and** the pointer is over that window |
+| `notnow mode all` | Use all default signals, including media, calls and recent input |
+
+The mode persists. Manual DND, missing-signal safeguards and the default 30-second cooldown still apply. A launcher may include non-game software. Add unrecognized executable names to `games` or set `autoGames` to false for manual matching.
+
 ## Everyday controls
 
 | Command | Effect |

@@ -17,7 +17,7 @@ export function hook(agent, event, payload, probe = sample) {
   if (prompt && (!cfg.reminderMinutes || !candidates.length)) return {}
   if (!prompt && ['safe', 'headless'].includes(request.kind) &&
       (!cfg.policy[request.kind] || cfg.policy[request.kind] === 'allow')) return pass
-  const pressure = prompt ? candidates.some(i => i.kind === 'heavy') : request.kind === 'heavy'
+  const pressure = cfg.mode === 'all' && (prompt ? candidates.some(i => i.kind === 'heavy') : request.kind === 'heavy')
   const manual = snapshot.dnd && (!snapshot.dnd.until || snapshot.dnd.until > Date.now())
   if (manual && prompt) return {}
   const raw = manual ? null : probe(cfg, pressure)

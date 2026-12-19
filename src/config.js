@@ -13,6 +13,7 @@ export const suggestions = {
 }
 export const kinds = Object.keys(suggestions)
 export const defaults = {
+  mode: 'all', autoGames: true,
   recentSeconds: 15, idleSeconds: 120, cooldownSeconds: 30,
   cpuThreshold: 85, gpuThreshold: 85, releaseMargin: 10,
   reminderMinutes: 60, approvalMinutes: 30, afterMaxHours: 24,
@@ -30,6 +31,8 @@ export function config(input = readJson(file('config.json'), {})) {
   requireValid(record(input), 'root')
   for (const key of Object.keys(input)) requireValid(Object.hasOwn(defaults, key), key)
   const settings = { ...defaults, ...input }
+  requireValid(['all','game','fullscreen','game-or-fullscreen','game-pointer'].includes(settings.mode), 'mode')
+  requireValid(typeof settings.autoGames === 'boolean', 'autoGames')
   for (const [key, value] of Object.entries(defaults)) {
     const current = settings[key]
     if (typeof value === 'number') {

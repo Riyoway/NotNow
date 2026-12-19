@@ -60,6 +60,20 @@ npx skills add Riyoway/NotNow --skill notnow
 
 此命令只安装操作指引。CLI、检测程序和钩子需要单独安装。离线使用时，将 `skills/notnow` 复制到客户端支持的 Skill 目录。已安装 CLI 的用户也可以用 `notnow install --agents universal` 只安装通用 Skill。
 
+## 仅在游戏或全屏时启用保护
+
+更新后，请在 Windows 上运行 `notnow setup` 重新编译检测程序。`notnow games` 只显示 Steam 和 Epic 的安装目录数量，不列出游戏名称。选择一种模式后，运行 `notnow status` 查看状态。
+
+| 命令 | 自动保护的触发条件 |
+| --- | --- |
+| `notnow mode game` | 已识别的游戏位于前台，包括窗口模式 |
+| `notnow mode fullscreen` | 前台应用占满整个显示器，包括无边框全屏 |
+| `notnow mode game-or-fullscreen` | 满足以上任一条件 |
+| `notnow mode game-pointer` | 已识别的游戏位于前台，且鼠标指针位于该游戏窗口上 |
+| `notnow mode all` | 恢复默认模式，同时检测媒体播放、通话和近期输入等信号 |
+
+所选模式会保存。手动保护、检测失败时的保护以及默认 30 秒的解除缓冲期仍然生效。启动器中也可能包含非游戏软件。可在 `games` 中补充未识别游戏的可执行文件名。若只想匹配手动添加的项目，请将 `autoGames` 设为 false。
+
 ## 常用命令
 
 | 命令 | 作用 |
