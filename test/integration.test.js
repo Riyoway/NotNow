@@ -35,7 +35,8 @@ const payload = (session, command = 'playwright test --headed') => ({
   cwd:root,session_id:session,tool_name:'Bash',tool_input:{command}
 })
 
-test('Windows setup and live probe return typed, identity-free observations', {skip:platform!=='windows'}, () => {
+test('Windows setup keeps ordinary samples identity-free and can identify the foreground for the overlay',
+  {skip:platform!=='windows'}, t => {
   assert.equal(setup(),'ready')
   for (const pressure of [false,true]) {
     const data = sample(defaults,pressure)
@@ -45,6 +46,20 @@ test('Windows setup and live probe return typed, identity-free observations', {s
     assert.ok(Object.values(data).every(value => ['boolean','number'].includes(typeof value) || value === null))
     if (!pressure) assert.equal(data.cpu,undefined)
     else assert.ok(data.cpu>=0 && data.cpu<=100)
+  }
+  const active = sample(defaults,false,false,{foregroundDetails:true})
+  assert.equal(active.unavailable,undefined)
+  if (!active.foregroundExe) {
+    t.diagnostic('The test session did not expose a foreground process')
+    return
+  }
+  assert.ok(active.foregroundApp)
+  assert.equal(path.basename(active.foregroundExe),active.foregroundExe)
+  const matched = sample({...defaults,games:[active.foregroundExe.toLowerCase().replace(/\.exe$/,'')]},
+    false,false,{foregroundDetails:true})
+  if (matched.foregroundExe === active.foregroundExe) {
+    assert.equal(matched.gameMatch,'manual')
+    assert.equal(matched.game,true)
   }
 })
 

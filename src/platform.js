@@ -51,14 +51,14 @@ export function setup() {
   }
 }
 
-export function sample(settings, pressure = false, inventory = false) {
+export function sample(settings, pressure = false, inventory = false, {foregroundDetails=false} = {}) {
   const status = probeStatus()
   if (status !== 'ready') return { unavailable: status }
   const { games, meetingApps, broadcastApps, mode, autoGames, excludedProcesses, disabledGames } = settings
   const disabled = new Set(disabledGames)
   const exclusions = [...excludedProcesses, ...games.filter(name=>disabled.has(manualGameId(name)))]
   const r = spawnSync(exe, [], { ...options, cwd: home, timeout: 2500,
-    input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory,
+    input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory, foregroundDetails,
       excludedProcesses:exclusions, disabledGames:disabledGames.filter(id=>!id.startsWith('manual:')) }) })
   if (r.status !== 0) return { unavailable: r.error?.code || 'probe failed' }
   try {

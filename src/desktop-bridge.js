@@ -86,15 +86,18 @@ export function desktopRequest(request) {
   })
 }
 
-export function inspectDetection(probe = sample) {
-  const cfg = config()
-  const raw = probe(cfg)
-  const status = activity(loadState(),raw,cfg,Date.now())
+export function inspectDetection(probe = sample, cfg = config(), snapshot = loadState()) {
+  const raw = probe(cfg,false,false,{foregroundDetails:true})
+  const status = activity(snapshot,raw,cfg,Date.now())
   const fullscreenGame = raw.shell === 3 && !raw.excluded
   return {
     ...status, language:cfg.uiLanguage,
-    game:fullscreenGame ? true : raw.game ?? null,
+    foregroundApp:raw.foregroundApp ?? null,
+    foregroundExe:raw.foregroundExe ?? null,
+    gameMatch:raw.gameMatch ?? 'unknown',
+    game:raw.game ?? null,
     fullscreen:fullscreenGame ? true : raw.fullscreen ?? null,
+    fullscreenGame,
     excluded:raw.excluded ?? false
   }
 }

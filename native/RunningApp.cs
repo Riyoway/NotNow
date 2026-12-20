@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Security;
 using System.Windows.Media;
@@ -17,31 +16,10 @@ internal sealed class RunningApp : INotifyPropertyChanged {
 
     public RunningApp(string executable,string path) {
         ExeName=executable;
-        Name=Path.GetFileNameWithoutExtension(executable);
-        imagePath=LocalImage(path);
-        if (imagePath==null) return;
-        try {
-            var details=FileVersionInfo.GetVersionInfo(imagePath);
-            string description=(details.FileDescription??"").Trim();
-            productName=(details.ProductName??"").Trim();
-            if (description.Length>0) Name=description;
-            else if (productName.Length>0) Name=productName;
-        } catch (IOException) {
-            // The executable can be removed while its process is exiting.
-        } catch (Win32Exception) {
-        } catch (UnauthorizedAccessException) {
-        } catch (SecurityException) {
-        }
-    }
-
-    static string LocalImage(string path) {
-        if (String.IsNullOrEmpty(path) || path.Length<3 || path[1]!=':' || path[2]!='\\') return null;
-        try {
-            var type=new DriveInfo(path.Substring(0,3)).DriveType;
-            return type==DriveType.Fixed || type==DriveType.Removable || type==DriveType.Ram || type==DriveType.CDRom
-                ?path:null;
-        } catch (IOException) { return null; }
-        catch (UnauthorizedAccessException) { return null; }
+        imagePath=ProcessImage.LocalPath(path);
+        var details=ProcessImage.ReadVersion(imagePath);
+        productName=details==null?null:details.ProductName;
+        Name=ProcessImage.DisplayName(details,executable);
     }
 
     public bool Matches(string value) {

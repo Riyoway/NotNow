@@ -1,7 +1,8 @@
-// Compiles with the Windows .NET Framework compiler. Output contains no identities.
+// Compiles with the Windows .NET Framework compiler. Only overlay samples include app names.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -102,21 +103,36 @@ internal static class Probe {
         }
         int pid;
         GetWindowThreadProcessId(h, out pid);
-        string name;
-        using (var process = Process.GetProcessById(pid)) name = process.ProcessName.ToLowerInvariant();
-        bool game = Array.IndexOf(options.games, name) >= 0;
+        string processName;
+        using (var process = Process.GetProcessById(pid)) processName = process.ProcessName;
+        string name=processName.ToLowerInvariant();
+        bool manualGame = Array.IndexOf(options.games, name) >= 0;
+        bool launcherGame = false;
         bool excluded = Array.IndexOf(options.excludedProcesses, name) >= 0;
         bool checkOverrides = options.disabledGames.Length > 0;
-        if (!excluded && options.autoGames && (checkOverrides || (!game && options.mode != "fullscreen"))) {
-            string path = ProcessImage.ReadPath(pid);
+        bool useCatalog = !excluded && options.autoGames &&
+            (checkOverrides || (!manualGame && options.mode != "fullscreen"));
+        bool checkCatalog = useCatalog || (!excluded && !manualGame && options.autoGames && options.foregroundDetails);
+        string path = options.foregroundDetails || checkCatalog ? ProcessImage.ReadPath(pid) : null;
+        if (checkCatalog) {
             if (path != null) {
                 var catalog = GameCatalog.Detect(path);
-                game |= catalog.Games.Count > 0;
+                launcherGame = catalog.Games.Count > 0;
                 excluded = catalog.Games.Exists(g => Array.IndexOf(options.disabledGames, g.Id) >= 0);
-            } else if (!game) data["gamePathUnavailable"] = true;
+            } else if (useCatalog && !manualGame) data["gamePathUnavailable"] = true;
+        }
+        if (options.foregroundDetails) {
+            string exe=Path.GetFileName(path);
+            if (String.IsNullOrEmpty(exe))
+                exe=processName.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?processName:processName+".exe";
+            data["foregroundExe"]=exe;
+            var version=ProcessImage.ReadVersion(ProcessImage.LocalPath(path));
+            data["foregroundApp"]=ProcessImage.DisplayName(version,exe);
+            data["gameMatch"]=excluded?"excluded":manualGame?"manual":launcherGame?"launcher":
+                checkCatalog && path==null?"unknown":"none";
         }
         data["excluded"] = excluded;
-        data["game"] = game && !excluded;
+        data["game"] = (manualGame || (useCatalog && launcherGame)) && !excluded;
         data["broadcast"] = Array.IndexOf(options.broadcastApps, name) >= 0;
         data["meeting"] = Array.IndexOf(options.meetingApps, name) >= 0;
         Rect r;
@@ -184,12 +200,13 @@ internal static class Probe {
         public string[] excludedProcesses = new string[0], disabledGames = new string[0];
         public string[] games, broadcastApps, meetingApps;
         public string mode;
-        public bool pressure, autoGames, inventory;
+        public bool pressure, autoGames, inventory, foregroundDetails;
     }
 
     [MTAThread]
     static void Main() {
         Console.InputEncoding = new System.Text.UTF8Encoding(false);
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         var json = new JavaScriptSerializer();
         var options = json.Deserialize<Options>(Console.In.ReadToEnd());
         var data = new Dictionary<string,object>();

@@ -68,14 +68,31 @@ test('detection overlay reads live signals without writing protection history',(
   writeJson(file('config.json'),{mode:'game-pointer'})
   writeJson(file('state.json'),state)
   const before=fs.readFileSync(file('state.json'),'utf8')
-  const actual=inspectDetection(()=>({game:true,fullscreen:false,shell:5,idleMs:2000,pointerInside:true}))
+  const actual=inspectDetection((cfg,pressure,inventory,options)=>{
+    assert.equal(options.foregroundDetails,true)
+    return {foregroundApp:'OpenJDK Platform binary',foregroundExe:'java.exe',gameMatch:'manual',
+      game:true,fullscreen:false,shell:5,idleMs:2000,pointerInside:true}
+  })
   assert.equal(actual.protected,true)
   assert.equal(actual.game,true)
+  assert.equal(actual.foregroundApp,'OpenJDK Platform binary')
+  assert.equal(actual.foregroundExe,'java.exe')
+  assert.equal(actual.gameMatch,'manual')
   assert.equal(actual.pointerInside,true)
   assert.equal(actual.mode,'game-pointer')
   assert.deepEqual(actual.reasons,['game'])
   const moved=inspectDetection(()=>({game:true,fullscreen:false,shell:5,idleMs:2000,pointerInside:false}))
   assert.equal(moved.protected,false)
+  writeJson(file('config.json'),{mode:'all'})
+  const media=inspectDetection(()=>({foregroundApp:'Chrome',foregroundExe:'chrome.exe',
+    gameMatch:'none',game:false,fullscreen:false,shell:5,idleMs:30000,media:true}))
+  assert.equal(media.protected,true)
+  assert.equal(media.gameMatch,'none')
+  assert.deepEqual(media.reasons,['media'])
+  const d3d=inspectDetection(()=>({gameMatch:'none',game:false,fullscreen:false,shell:3,idleMs:30000}))
+  assert.equal(d3d.fullscreen,true)
+  assert.equal(d3d.game,false)
+  assert.equal(d3d.gameMatch,'none')
   assert.equal(fs.readFileSync(file('state.json'),'utf8'),before)
 })
 
