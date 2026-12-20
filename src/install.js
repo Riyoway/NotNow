@@ -4,7 +4,7 @@ import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { adapters } from './adapters.js'
-import { digest, ensure, file, home, locked, readJson, writeJson } from './store.js'
+import { atomic, digest, ensure, file, home, locked, readJson, writeJson } from './store.js'
 import { platform, probeStatus, setup } from './platform.js'
 
 const profile = path.resolve(process.env.NOTNOW_AGENT_HOME || os.homedir())
@@ -169,6 +169,55 @@ export function install(selected) {
   })
 }
 
+export function managedSkillCount() {
+  return readJson(ledger, []).filter(entry => entry.type === 'skill').length
+}
+
+export function updateManagedSkills(content) {
+  return locked('install', () => {
+    const entries = readJson(ledger, [])
+    const hash = digest(content)
+    const result = {updated:0, current:0, preserved:0, missing:0}
+    for (const entry of entries) {
+      if (entry.type !== 'skill') continue
+      if (!Object.hasOwn(adapters,entry.agent) || entry.path !== paths(entry.agent).skillPath) {
+        result.preserved++
+        continue
+      }
+      const stat = fs.lstatSync(entry.path, {throwIfNoEntry:false})
+      if (!stat) { result.missing++; continue }
+      if (!stat.isFile() || stat.nlink !== 1) { result.preserved++; continue }
+      const installed = digest(fs.readFileSync(entry.path))
+      if (installed !== entry.hash && installed !== entry.pendingHash) {
+        result.preserved++
+        continue
+      }
+      // If the last update was interrupted, recover ownership from the hash of the file that is present.
+      entry.hash = installed
+      delete entry.pendingHash
+      if (installed === hash) {
+        result.current++
+        writeJson(ledger, entries)
+        continue
+      }
+      entry.pendingHash = hash
+      writeJson(ledger, entries)
+      if (!checkFile(entry.path) || digest(fs.readFileSync(entry.path)) !== installed) {
+        delete entry.pendingHash
+        result.preserved++
+        writeJson(ledger, entries)
+        continue
+      }
+      atomic(entry.path,content)
+      entry.hash = hash
+      delete entry.pendingHash
+      writeJson(ledger, entries)
+      result.updated++
+    }
+    return result
+  })
+}
+
 function removeHooks(entry) {
   const { before, data } = settingsFile(entry.path)
   let changed = false
@@ -200,7 +249,8 @@ export function uninstall() {
       if ((isSkill ? skillPath : target) !== entry.path) throw Error('Agent home changed. Restore the original settings path.')
       if (!checkFile(entry.path)) continue
       if (isSkill) {
-        if (digest(fs.readFileSync(entry.path)) !== entry.hash) { preserved.push(entry.path); continue }
+        const hash = digest(fs.readFileSync(entry.path))
+        if (hash !== entry.hash && hash !== entry.pendingHash) { preserved.push(entry.path); continue }
         fs.unlinkSync(entry.path)
       } else if (!removeHooks(entry)) { preserved.push(entry.path); continue }
       let parent = path.dirname(entry.path)

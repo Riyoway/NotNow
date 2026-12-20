@@ -58,9 +58,25 @@ internal class Model {
     public string[] games, excluded, disabled;
     public Entry[] recent;
 }
+internal class AppInfo {
+    public bool supported;
+    public string current, detail;
+}
+internal class UpdateResult {
+    public AppInfo app;
+    public string error, current, restart;
+    public bool changed;
+    public int skills, updated, preserved, missing;
+}
 
 internal static class Bridge {
     public static Model Send(object edit) {
+        return Request<Model>(edit,12000);
+    }
+    public static UpdateResult Updates(string action) {
+        return Request<UpdateResult>(new {action=action},action=="updates"?15000:120000);
+    }
+    static T Request<T>(object edit,int timeout) {
         var json = new JavaScriptSerializer { MaxJsonLength = 8388608 };
         var start = new ProcessStartInfo {
             FileName = Environment.GetEnvironmentVariable("NOTNOW_NODE"),
@@ -68,25 +84,25 @@ internal static class Bridge {
             CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true,
             RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8
         };
+        start.EnvironmentVariables["NOTNOW_RUNNING_GUI"] = Assembly.GetExecutingAssembly().Location;
         using (var child = Process.Start(start)) {
             var output = child.StandardOutput.ReadToEndAsync();
             child.BeginErrorReadLine();
             byte[] bytes = Encoding.UTF8.GetBytes(json.Serialize(edit));
             child.StandardInput.BaseStream.Write(bytes,0,bytes.Length);
             child.StandardInput.Close();
-            if (!child.WaitForExit(12000)) {
+            if (!child.WaitForExit(timeout)) {
                 child.Kill();
                 throw new TimeoutException();
             }
             if (child.ExitCode != 0) throw new IOException();
-            return json.Deserialize<Model>(output.Result);
+            return json.Deserialize<T>(output.Result);
         }
     }
 }
 
 internal static class Desktop {
     [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
-    [DllImport("user32")] static extern bool DestroyIcon(IntPtr value);
     static readonly string prefix = @"Local\NotNow." + Path.GetFullPath(Environment.CurrentDirectory)
         .ToUpperInvariant().Replace('\\','_').Replace(':','_') + ".";
     static bool Signal(string name) {
@@ -100,22 +116,20 @@ internal static class Desktop {
         return e;
     }
     public static Icon Logo() {
-        using (var stream = Resources.Open("notnow.gif"))
-        using (var image = new Bitmap(stream))
-        using (var small = new Bitmap(image,64,64)) {
-            var h = small.GetHicon();
-            try { return (Icon)Icon.FromHandle(h).Clone(); }
-            finally { DestroyIcon(h); }
+        using (var stream = Resources.Open("notnow.ico"))
+        using (var icon = new Icon(stream,Forms.SystemInformation.SmallIconSize)) {
+            return (Icon)icon.Clone();
         }
     }
 
-    static void OpenPanel() {
+    static void OpenPanel() { OpenPanel("panel"); }
+    static void OpenPanel(string page) {
         if (Signal("raise")) return;
-        Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,"panel") {
+        Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,page) {
             WorkingDirectory = Environment.CurrentDirectory, UseShellExecute = false
         });
     }
-    static void Tray(bool show) {
+    static void Tray(bool show,bool showUpdates) {
         using (var dispatcher = new Forms.Control())
         using (var icon = Logo())
         using (var tray = new Forms.NotifyIcon { Icon=icon, Text="NotNow" })
@@ -135,16 +149,16 @@ internal static class Desktop {
             using (Listen("open",delegate { dispatcher.BeginInvoke((Action)OpenPanel); }))
             using (Listen("quit",delegate { dispatcher.BeginInvoke((Action)Forms.Application.ExitThread); })) {
                 tray.Visible = true;
-                if (show) OpenPanel();
+                if (show) OpenPanel(showUpdates?"updates":"panel");
                 Forms.Application.Run();
                 tray.Visible = false;
                 Signal("close");
             }
         }
     }
-    static void Window() {
+    static void Window(bool showUpdates) {
         var app = new System.Windows.Application();
-        var panel = new Panel();
+        var panel = new Panel(initialPage:showUpdates?"updates":"games");
         using (Listen("raise",delegate { app.Dispatcher.BeginInvoke((Action)panel.Raise); }))
         using (Listen("close",delegate { app.Dispatcher.BeginInvoke((Action)panel.Close); })) {
             app.Run(panel);
@@ -155,15 +169,31 @@ internal static class Desktop {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
         string action = args.Length == 0 ? "tray" : args[0];
         if (action == "stop") { Signal("quit"); Signal("close"); return; }
-        bool panel = action == "panel";
+        if (action == "restart") {
+            Signal("quit");
+            Signal("close");
+            if (!WaitForClose("tray") || !WaitForClose("window")) return;
+        }
+        bool panel = action == "panel" || action == "updates";
         bool first;
         using (var instance = new Mutex(true,prefix + (panel ? "window" : "tray"),out first)) {
             if (first) {
-                if (panel) Window();
-                else Tray(action == "gui");
+                if (panel) Window(action=="updates");
+                else Tray(action == "gui" || action == "restart",action == "restart");
             } else if (panel || action == "gui") {
                 for (int i=0;i<40 && !Signal(panel ? "raise" : "open");i++) Thread.Sleep(25);
             }
+        }
+    }
+
+    static bool WaitForClose(string name) {
+        Mutex mutex;
+        if (!Mutex.TryOpenExisting(prefix + name,out mutex)) return true;
+        using (mutex) {
+            try { if (!mutex.WaitOne(5000)) return false; }
+            catch (AbandonedMutexException) { }
+            mutex.ReleaseMutex();
+            return true;
         }
     }
 }

@@ -9,7 +9,7 @@
   "bin": { "notnow": "bin/notnow.js" },
   "engines": { "node": ">=20.10" },
   "files": [
-    "assets/notnow.gif", "bin", "src", "native", "skills", "scripts", "test",
+    "assets/notnow.gif", "assets/notnow.ico", "bin", "src", "native", "skills", "scripts", "test",
     "docs/architecture.md", "docs/integrations.md", "docs/testing.md", "LICENSE",
     "README.md", "README.ja.md", "README.ko.md", "README.zh-CN.md"
   ],

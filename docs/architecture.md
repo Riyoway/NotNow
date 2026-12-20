@@ -10,6 +10,8 @@ The panel reads local launcher metadata in a worker task. It loads images for vi
 
 The panel sends typed edits to a short-lived local Node process over stdin. The bridge reuses CLI settings validation, file locks and queue decisions. The last 50 entries show their creation time, operation, agent, status and reasons. Approval has the same scope as `resume ID --after`. The data directory and checkout must remain under the user's control.
 
+Update actions run when selected. The Windows app fetches the official GitHub `main` branch and uses a fast-forward merge in a clean checkout. It rebuilds the probe and settings app as needed before handing off to the new tray process. Packed installs without a Git checkout can update managed Skills. The Skill updater downloads a bounded file over HTTPS and verifies each managed copy against its recorded hash. It keeps locally modified files. The tray uses the native ICO resource at the system's small icon size.
+
 ## Decision path
 
 1. `bin/notnow.js` selects a CLI command or hook entry point. `src/adapters.js` normalizes client-specific tool names, arguments, working directories and session identities. Hook input stays in memory. Oversized or malformed input produces a generic error denial for pre-tool events and no context for prompt events.

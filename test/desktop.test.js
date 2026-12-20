@@ -24,7 +24,7 @@ test('native panel renders all languages and its controls persist through the br
       env:{...process.env,NOTNOW_NODE:process.execPath,NOTNOW_BRIDGE:fileURLToPath(new URL('../src/desktop-bridge.js',import.meta.url))}})
     const report=file('ui-error.txt')
     assert.equal(r.status,0,fs.existsSync(report) ? fs.readFileSync(report,'utf8') : String(r.error))
-    assert.equal(fs.readdirSync(root).filter(name=>name.endsWith('.png')).length,12)
+    assert.equal(fs.readdirSync(root).filter(name=>name.endsWith('.png')).length,16)
   })
 
 test('GUI edits retain CLI preferences and game choices across select-all and refresh',()=>{

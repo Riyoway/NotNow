@@ -8,13 +8,13 @@ import { probeStatus, setup } from './platform.js'
 
 const source = name => fileURLToPath(new URL('../' + name, import.meta.url))
 const files = ['native/GameCatalog.cs','native/Desktop.cs','native/Panel.cs','native/Artwork.cs']
-const resources = ['native/Theme.xaml','native/Languages.json','assets/notnow.gif']
+const resources = ['native/Theme.xaml','native/Languages.json','assets/notnow.gif','assets/notnow.ico']
 
 export function buildDesktop(extra = []) {
   const net = path.join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319')
   const refs = ['System.Windows.Forms.dll','System.Drawing.dll','System.Web.Extensions.dll',
     'System.Xaml.dll','WPF/PresentationCore.dll','WPF/PresentationFramework.dll','WPF/WindowsBase.dll']
-  const version = digest([...files, ...resources].map(name => digest(fs.readFileSync(source(name)))).join(''))
+  const version = digest([...files, ...resources, 'src/desktop.js'].map(name => digest(fs.readFileSync(source(name)))).join(''))
   const target = file('NotNow-' + version.slice(0,12) + '.exe')
   const receipt = target + '.sha256'
   if (!extra.length && fs.existsSync(target) && fs.existsSync(receipt) &&
@@ -24,6 +24,7 @@ export function buildDesktop(extra = []) {
   try {
     const r = spawnSync(path.join(net,'csc.exe'), [
       '/nologo','/optimize+','/target:winexe','/platform:x64','/codepage:65001','/out:' + tmp,
+      '/win32icon:' + source('assets/notnow.ico'),
       ...refs.map(name => '/r:' + path.join(net,name)),
       ...resources.map(name => '/resource:' + source(name) + ',' + path.basename(name)),
       ...files.map(source), ...extra
@@ -42,12 +43,16 @@ export function buildDesktop(extra = []) {
   }
 }
 
-export async function desktop(action) {
-  if (process.platform !== 'win32') throw Error('Start the desktop controls from Windows.')
-  const exe = locked('desktop', () => {
+export function prepareDesktop(action) {
+  return locked('desktop', () => {
     if (action !== 'stop' && probeStatus() !== 'ready') setup()
     return buildDesktop()
   })
+}
+
+export async function desktop(action) {
+  if (process.platform !== 'win32') throw Error('Start the desktop controls from Windows.')
+  const exe = prepareDesktop(action)
   const child = spawn(exe,[action],{
     cwd:home, detached:true, windowsHide:true, stdio:'ignore',
     env:{...process.env, NOTNOW_HOME:home, NOTNOW_NODE:process.execPath,

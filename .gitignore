@@ -9,6 +9,7 @@ coverage/
 /docs/research*
 /assets/*
 !/assets/notnow.gif
+!/assets/notnow.ico
 .env
 .env.*
 *.log

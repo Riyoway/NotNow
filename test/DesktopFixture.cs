@@ -42,6 +42,10 @@ class DesktopFixture {
             if (data==null || data.error!=null) throw new Exception("Desktop bridge failed");
             using (var icon=Desktop.Logo()) {
                 if (icon.Width<16) throw new Exception("Tray icon unavailable");
+                using (var bitmap=icon.ToBitmap()) {
+                    var mark=bitmap.GetPixel(bitmap.Width/2,bitmap.Height/2);
+                    if (mark.A==0 || mark.G<160) throw new Exception("The small icon lost the hand");
+                }
             }
             var games=new List<GameRow>();
             foreach (var name in new[]{"Afterlight","Cloud Atlas","Highland Drift","Orbital","Signal Valley","The Last Voyage","Westbound"}) {
@@ -57,9 +61,11 @@ class DesktopFixture {
                 createdAt=1780000000000,source="hook",intent="focus via Shell",reasons=new[]{"recent"}}};
             var window=new Panel(false);
             var root=(Grid)window.Content;
+            window.Bind(data,games,"games");
+            Click(root,(Button)root.FindName("Updates"));
             foreach (var language in new[]{"en","ja","ko","zh-CN"}) {
                 data.language=language;
-                foreach (var page in new[]{"games","processes","history"}) {
+                foreach (var page in new[]{"games","processes","history","updates"}) {
                     window.Bind(data,games,page);
                     int width=language=="ko"?760:880;
                     int height=language=="ko"?500:615;
@@ -93,6 +99,8 @@ class DesktopFixture {
             Find<TextBox>(toolbar).Text="Sample.exe";
             Click(root,Find<Button>(toolbar.Children[1]));
             if(Bridge.Send(read).excluded.Single()!="sample") throw new Exception("Process exclusion failed");
+            Click(root,(Button)root.FindName("Updates"));
+            if(rows.Items.Count!=2) throw new Exception("Update controls unavailable");
             return 0;
         } catch(Exception e) {
             File.WriteAllText("ui-error.txt",e.ToString());

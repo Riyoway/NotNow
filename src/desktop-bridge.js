@@ -4,6 +4,8 @@ import { file, readJson, transaction, locked, writeJson } from './store.js'
 import { expire, decide } from './queue.js'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { appInfo, updateApp, downloadSkill, UpdateError } from './updates.js'
 
 function changeProcess(settings, name, rule) {
   if (typeof name !== 'string' || !['include','exclude','remove'].includes(rule))
@@ -74,13 +76,39 @@ export function desktopRequest(request) {
   })
 }
 
+async function updates(action) {
+  const {managedSkillCount, updateManagedSkills} = await import('./install.js')
+  if (action === 'updates') return {app:appInfo(), skills:managedSkillCount()}
+  if (action === 'updateSkill') {
+    if (managedSkillCount() === 0) throw new UpdateError('noSkills')
+    return updateManagedSkills(await downloadSkill())
+  }
+  const result = updateApp()
+  // Load the new implementation after checkout instead of running stale imports.
+  const prepared = spawnSync(process.execPath, ['--input-type=module','-e',
+    'import {prepareDesktop} from "./src/desktop.js"; process.stdout.write(prepareDesktop("gui"))'
+  ], {cwd:fileURLToPath(new URL('..',import.meta.url)), encoding:'utf8', windowsHide:true, timeout:45000})
+  if (prepared.error || prepared.status !== 0) throw new UpdateError('appBuildFailed')
+  const old = process.env.NOTNOW_RUNNING_GUI
+  const restart = prepared.stdout !== old ? prepared.stdout : undefined
+  return { ...result, restart }
+
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let payload = ''
   process.stdin.setEncoding('utf8')
   for await (const chunk of process.stdin) payload += chunk
   try {
-    process.stdout.write(JSON.stringify(desktopRequest(JSON.parse(payload))))
+    const request = JSON.parse(payload)
+    const result = ['updates','updateApp','updateSkill'].includes(request.action)
+      ? await updates(request.action)
+      : desktopRequest(request)
+    process.stdout.write(JSON.stringify(result))
   } catch (error) {
-    process.stdout.write(JSON.stringify({ error: error.message === 'process' ? 'invalid' : 'failed' }))
+    const detail = error instanceof UpdateError
+      ? error.code
+      : error.message === 'process' ? 'invalid' : 'failed'
+    process.stdout.write(JSON.stringify({ error: detail }))
   }
 }

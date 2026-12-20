@@ -56,11 +56,11 @@ internal sealed class GameRow : INotifyPropertyChanged {
 
 internal sealed class Panel : Window {
     const string Ink="#262329", Muted="#68646C", Accent="#C62D24";
-    static readonly string[] pages={"games","processes","history"};
+    static readonly string[] pages={"games","processes","history","updates"};
     static readonly string[] modes={"all","game","fullscreen","game-or-fullscreen","game-pointer"};
     static readonly string[] languages={"en","ja","ko","zh-CN"};
     static readonly string[] languageNames={"English","日本語","한국어","简体中文"};
-    static readonly int[] symbols={0xE7FC,0xECAA,0xE81C};
+    static readonly int[] symbols={0xE7FC,0xECAA,0xE81C,0xE895};
     readonly Grid root;
     readonly ListBox rows;
     readonly StackPanel tools;
@@ -75,6 +75,9 @@ internal sealed class Panel : Window {
     string query="", page="games";
     bool busy, closed, scanning;
     int scanVersion;
+    UpdateResult updateInfo, skillUpdate;
+    string updateMessage;
+    bool updateError;
 
     T Get<T>(string name) where T:FrameworkElement { return (T)root.FindName(name); }
     static SolidColorBrush Brush(string hex) {
@@ -133,8 +136,9 @@ internal sealed class Panel : Window {
         menu.IsOpen=true;
     }
 
-    public Panel(bool start=true) {
+    public Panel(bool start=true,string initialPage="games") {
         Title="NotNow";
+        page=initialPage;
         Width=880; Height=650; MinWidth=760; MinHeight=535;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         FontFamily=new FontFamily("Segoe UI, Yu Gothic UI, Malgun Gothic, Microsoft YaHei UI");
@@ -143,8 +147,11 @@ internal sealed class Panel : Window {
         using (var stream=global::Resources.Open("notnow.gif")) {
             var image=new GifBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames[0];
             image.Freeze();
-            Icon=image;
             Get<Image>("Logo").Source=image;
+        }
+        using(var stream=global::Resources.Open("notnow.ico")) {
+            var icon=new IconBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            Icon=icon.Frames.OrderBy(frame=>Math.Abs(frame.PixelWidth-32)).First();
         }
         tools=Get<StackPanel>("Tools");
         rows=Get<ListBox>("Rows");
@@ -162,6 +169,7 @@ internal sealed class Panel : Window {
                 if (key==page) return;
                 ShowPage(key);
                 if (key=="history") Change(new {action="read"},false);
+                if (key=="updates" && updateInfo==null) RunUpdate("updates");
             };
         }
         Get<Button>("Refresh").Click += delegate { Refresh(); };
@@ -189,6 +197,7 @@ internal sealed class Panel : Window {
     }
     void Refresh() {
         if (busy) return;
+        if (page=="updates" && model!=null) { RunUpdate("updates"); return; }
         if (page=="games") { library=null; scanning=false; scanVersion++; }
         Change(new {action="read"},false);
     }
@@ -220,6 +229,7 @@ internal sealed class Panel : Window {
             Get<Button>("Mode").IsEnabled=false;
         }
         if (failure!=null) Message(failure,true);
+        else if (page=="updates" && updateInfo==null) RunUpdate("updates");
     }
     internal void Bind(Model snapshot, List<GameRow> games, string view) {
         root.IsEnabled=true;
@@ -253,7 +263,8 @@ internal sealed class Panel : Window {
         Message(model.enabled ? "quiet" : "paused");
         if (page=="games") GamePage();
         else if (page=="processes") ProcessPage();
-        else HistoryPage();
+        else if (page=="history") HistoryPage();
+        else UpdatePage();
     }
 
     TextBox Edit(string hint, DockPanel container) {
@@ -382,6 +393,93 @@ internal sealed class Panel : Window {
         }
         Get<TextBlock>("Empty").Text=rows.Items.Count==0?text["emptyProcesses"]:"";
     }
+    void UpdatePage() {
+        Get<Button>("Refresh").Content=text["checkUpdates"];
+        Get<TextBlock>("Empty").Text="";
+        Message(updateMessage??"",updateError);
+        var app=updateInfo==null?null:updateInfo.app;
+        var version=app!=null && app.current!=null ? String.Format(text["currentBuild"],app.current) : "";
+        string appHint=app==null ? text["updateAppHint"] :
+            app.supported ? version : app.detail!=null ? text[app.detail] : text["appUnsupported"];
+        UpdateRow("desktopApp",appHint,"updateAppLabel","updateApp",app!=null && app.supported);
+        var skillHint=updateInfo==null ? text["updateSkillHint"] :
+            updateInfo.skills==0 ? text["noSkills"] : String.Format(text["managedSkills"],updateInfo.skills);
+        UpdateRow("notnowSkills",skillHint,"updateSkillLabel","updateSkill",updateInfo!=null && updateInfo.skills>0);
+        if (skillUpdate!=null) {
+            var summary=String.Format(text["skillSummary"],skillUpdate.updated,skillUpdate.current,
+                skillUpdate.preserved,skillUpdate.missing);
+            var detail=Label(summary,13,Muted);
+            detail.TextWrapping=TextWrapping.Wrap;
+            rows.Items.Add(Row(detail));
+        }
+    }
+
+    void UpdateRow(string title,string subtitle,string buttonLabel,string action,bool enabled) {
+        var item=new DockPanel();
+        var button=ActionButton(text[buttonLabel],delegate { RunUpdate(action); });
+        button.IsEnabled=enabled;
+        if (action=="updateApp" && enabled) {
+            button.Background=Brush(Accent);
+            button.BorderBrush=Brush(Accent);
+            button.Foreground=Brush("#FFFFFF");
+        }
+        AddDocked(item,button,Dock.Right);
+        var info=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
+        var heading=Label(text[title],15);
+        heading.FontWeight=FontWeights.SemiBold;
+        info.Children.Add(heading);
+        var detail=Label(subtitle,13,Muted);
+        detail.Margin=new Thickness(0,4,0,0);
+        detail.TextWrapping=TextWrapping.Wrap;
+        info.Children.Add(detail);
+        item.Children.Add(info);
+        rows.Items.Add(Row(item));
+    }
+
+    async void RunUpdate(string action) {
+        if (closed || busy) return;
+        busy=true;
+        root.IsEnabled=false;
+        Message(action=="updates"?"checkingUpdates":"applyingUpdates");
+        string restart=null;
+        string result=null;
+        bool error=false;
+        try {
+            var info=await Task.Run(()=>Bridge.Updates(action));
+            error=info.error!=null;
+            if (error) result=info.error;
+            else if (action=="updates") updateInfo=info;
+            else if (action=="updateApp") {
+                updateInfo.app.current=info.current;
+                restart=info.restart;
+                result=restart==null ? "appCurrent" : "appRestart";
+            } else {
+                skillUpdate=info;
+                result=info.updated==0 ? null : "skillsUpdated";
+            }
+        } catch (Exception) {
+            result="failed";
+            error=true;
+        }
+        busy=false;
+        if (closed) return;
+        root.IsEnabled=true;
+        updateMessage=result;
+        updateError=error;
+        ShowPage("updates");
+        if (restart!=null) {
+            try {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(restart,"restart") {
+                    UseShellExecute=false,WorkingDirectory=Environment.CurrentDirectory
+                });
+            } catch (Exception) {
+                updateMessage="restartFailed";
+                updateError=true;
+                Message(updateMessage,true);
+            }
+        }
+    }
+
     void HistoryPage() {
         if (model.enabled) Message("");
         foreach (var entry in model.recent) {
