@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { checkAppUpdate, updateApp, downloadSkill, UpdateError } from './updates.js'
 import { desktopPath } from './desktop.js'
+import { desktopSettings } from './desktop-shell.js'
 import { sample } from './platform.js'
 import { activity } from './activity.js'
 import path from 'node:path'
@@ -64,6 +65,7 @@ function changeConfig(request) {
 
 export function desktopRequest(request) {
   if (request.action === 'inspect') return inspectDetection()
+  if (request.action === 'desktopSettings' || request.action === 'desktopPreference') return desktopSettings(request)
   const stateAction = ['enable','hold','resume'].includes(request.action)
   const cfg = stateAction ? config() : changeConfig(request)
   return transaction(state => {
@@ -155,6 +157,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   } catch (error) {
     const detail = error instanceof UpdateError
       ? error.code
+      : ['windowsShortcutsFailed','windowsShortcutConflict'].includes(error.message) ? error.message
       : error.message === 'process' ? 'invalid' : 'failed'
     process.stdout.write(JSON.stringify({ error: detail }))
   }

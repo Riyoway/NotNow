@@ -2,6 +2,11 @@ import { signals } from './config.js'
 
 // Keep only release deadlines. Never persist a sample or the active application.
 export function activity(state, raw, cfg, now, pressure = false) {
+  if (cfg.requireTray && raw.trayReady === false) {
+    state.until = {}
+    return {enabled:false, protected:false, pausedByTray:true, mode:cfg.mode,
+      reasons:[], cooling:[], missing:[], dnd:state.dnd, idle:null, cpu:null, gpu:null}
+  }
   const ignored = new Set(cfg.ignoreSignals)
   if (raw.excluded) {
     for (const key of ['game', 'fullscreen', 'meeting', 'broadcast', 'busy', 'presentation']) ignored.add(key)

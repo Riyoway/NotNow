@@ -11,7 +11,8 @@ const source = fileURLToPath(new URL('../native/Probe.cs', import.meta.url))
 const catalog = fileURLToPath(new URL('../native/GameCatalog.cs', import.meta.url))
 const processImage = fileURLToPath(new URL('../native/ProcessImage.cs', import.meta.url))
 const runningGames = fileURLToPath(new URL('../native/RunningGames.cs', import.meta.url))
-const sourceHash = () => digest([source,catalog,processImage,runningGames].map(hash).join(''))
+const trayPresence = fileURLToPath(new URL('../native/TrayPresence.cs', import.meta.url))
+const sourceHash = () => digest([source,catalog,processImage,runningGames,trayPresence].map(hash).join(''))
 const exe = file('probe.exe')
 const info = file('probe.json')
 const windows = process.platform === 'win32'
@@ -50,7 +51,7 @@ export function setup() {
     .map(lib => path.join(net, lib)).concat(['Windows.Media.winmd', 'Windows.Foundation.winmd'].map(lib => path.join(win, lib)))
   try {
     const result = spawnSync(path.join(net, 'csc.exe'), [
-      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source, catalog, processImage, runningGames
+      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source, catalog, processImage, runningGames, trayPresence
     ], { ...options, cwd: home, timeout: 30000 })
     if (result.status !== 0) throw Error('Could not build the Windows probe. ' +
       (result.error?.message || result.stdout || result.stderr))
@@ -72,6 +73,7 @@ export function sample(settings, pressure = false, inventory = false, {foregroun
     !settings.ignoreSignals.includes('runningGame')
   const r = spawnSync(exe, [], { ...options, cwd: home, timeout: 2500,
     input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory, foregroundDetails, checkRunningGames,
+      requireTray:settings.requireTray,
       excludedProcesses:exclusions, disabledGames:disabledGames.filter(id=>!id.startsWith('manual:')) }) })
   if (r.status !== 0) return { unavailable: r.error?.code || 'probe failed' }
   try {

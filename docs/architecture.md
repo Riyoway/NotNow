@@ -10,6 +10,10 @@ The panel reads local launcher metadata in a worker task. It loads images for vi
 
 The panel sends typed edits to a short-lived local Node process over stdin. The bridge reuses CLI settings validation, file locks and queue decisions. The last 50 entries show their creation time, operation, agent, status and reasons. Approval has the same scope as `resume ID --after`. The data directory and checkout must remain under the user's control.
 
+The Windows installer creates shortcuts in the current user's Desktop and Startup folders. The links start the compiled Windows launcher, which reads the active desktop build and module paths from the local data directory. The settings page controls those links and the post-install launch. NotNow checks shortcut ownership before removing a link and preserves same-name files it did not create.
+
+By default, a Windows desktop installation pauses protection while its tray icon is stopped. The tray process holds a local Windows event only while running. The detector checks this event before probing activity. Quitting the tray pauses existing deferred-operation gates without changing the protection switch. Starting it again restores the configured policy. CLI-only installations can operate independently of the tray.
+
 Update actions run when selected. The Windows app fetches the official GitHub `main` branch and uses a fast-forward merge in a clean checkout. It rebuilds the probe and settings app as needed before handing off to the new tray process. Packed installs without a Git checkout can update managed Skills. The Skill updater downloads a bounded file over HTTPS and verifies each managed copy against its recorded hash. It keeps locally modified files. The tray uses the native ICO resource at the system's small icon size.
 
 ## Decision path

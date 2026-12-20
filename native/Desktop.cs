@@ -62,6 +62,10 @@ internal class Model {
 internal class ManualGame {
     public string id, name;
 }
+internal class DesktopPreferences {
+    public bool startWithWindows, desktopShortcut, openAfterInstall, requireTray, startupConflict, desktopConflict;
+    public string error;
+}
 internal class AppInfo {
     public bool supported;
     public string current, latest, state, detail;
@@ -87,6 +91,9 @@ internal static class Bridge {
     }
     public static DetectionStatus Inspect() {
         return Request<DetectionStatus>(new {action="inspect"},5000);
+    }
+    public static DesktopPreferences Preferences(object edit) {
+        return Request<DesktopPreferences>(edit,45000);
     }
     static T Request<T>(object edit,int timeout) {
         var json = new JavaScriptSerializer { MaxJsonLength = 8388608 };
@@ -115,8 +122,7 @@ internal static class Bridge {
 
 internal static class Desktop {
     [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
-    static readonly string prefix = @"Local\NotNow." + Path.GetFullPath(Environment.CurrentDirectory)
-        .ToUpperInvariant().Replace('\\','_').Replace(':','_') + ".";
+    static readonly string prefix=TrayPresence.Prefix;
     static bool Signal(string name) {
         EventWaitHandle e;
         if (!EventWaitHandle.TryOpenExisting(prefix + name, out e)) return false;
@@ -175,9 +181,11 @@ internal static class Desktop {
             using (Listen("open",delegate { dispatcher.BeginInvoke((Action)OpenPanel); }))
             using (Listen("quit",delegate { dispatcher.BeginInvoke((Action)Forms.Application.ExitThread); })) {
                 tray.Visible = true;
-                if (show) OpenPanel(showUpdates?"updates":"panel");
-                Forms.Application.Run();
-                tray.Visible = false;
+                using (TrayPresence.Publish()) {
+                    if (show) OpenPanel(showUpdates?"updates":"panel");
+                    Forms.Application.Run();
+                    tray.Visible = false;
+                }
                 Signal("close");
                 Signal("overlay-close");
             }
@@ -202,9 +210,23 @@ internal static class Desktop {
     public static void Main(string[] args) {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
         string action = args.Length == 0 ? "tray" : args[0];
-        if (action == "overlay-stop") { Signal("overlay-close"); return; }
-        if (action == "stop") { Signal("quit"); Signal("close"); Signal("overlay-close"); return; }
-        if (action == "restart") {
+        if (action == "shortcut-gui" || action == "shortcut-tray") {
+            DesktopShortcut.Start(action=="shortcut-gui");
+            return;
+        }
+        if (action == "overlay-stop") {
+            Signal("overlay-close");
+            if (!WaitForClose("overlay")) Environment.ExitCode=1;
+            return;
+        }
+        if (action == "stop") {
+            Signal("quit");
+            Signal("close");
+            Signal("overlay-close");
+            if (!WaitForClose("tray") || !WaitForClose("window") || !WaitForClose("overlay")) Environment.ExitCode=1;
+            return;
+        }
+        if (action == "restart" || action == "gui-restart") {
             Signal("quit");
             Signal("close");
             Signal("overlay-close");
@@ -217,7 +239,7 @@ internal static class Desktop {
             if (first) {
                 if (panel) Window(action=="updates");
                 else if (overlay) Overlay();
-                else Tray(action == "gui" || action == "restart",action == "restart");
+                else Tray(action == "gui" || action == "restart" || action == "gui-restart",action == "restart");
             } else if (panel || action == "gui") {
                 for (int i=0;i<40 && !Signal(panel ? "raise" : "open");i++) Thread.Sleep(25);
             }

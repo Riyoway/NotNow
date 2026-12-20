@@ -87,7 +87,7 @@ function release(state, item, status, cfg, now) {
 }
 
 export function gate(state, request, status, cfg, now, force = false) {
-  if (!state.enabled && !force) return { decision: 'allow' }
+  if ((!state.enabled || !status.enabled) && !force) return { decision: 'allow' }
   expire(state, now, status, cfg, i => i.key === request.key)
   const reasons = policy(request.kind, status, cfg)
   let item = state.items.findLast(i => i.key === request.key && i.status !== 'done')
@@ -138,7 +138,7 @@ export function claim(state, id, ctx, status, cfg, now) {
 export function reminder(state, ctx, status, cfg, now) {
   const inScope = i => i.agent === ctx.agent && i.task === ctx.task && i.cwd === ctx.cwd
   expire(state, now, status, cfg, inScope)
-  if (!state.enabled || !cfg.reminderMinutes || status.reasons.some(r => r !== 'recent')) return null
+  if (!state.enabled || !status.enabled || !cfg.reminderMinutes || status.reasons.some(r => r !== 'recent')) return null
   const matching = state.items.filter(inScope)
   if (matching.some(i => i.lastReminder != null && now - i.lastReminder < cfg.reminderMinutes * 60000)) return null
   const eligible = matching.filter(i => ['pending','approved'].includes(i.status) &&

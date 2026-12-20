@@ -104,7 +104,7 @@ class DesktopFixture {
             Click(window,root,(Button)root.FindName("Updates"));
             foreach (var language in new[]{"en","ja","ko","zh-CN"}) {
                 data.language=language;
-                foreach (var page in new[]{"games","processes","history","updates"}) {
+                foreach (var page in new[]{"games","processes","history","updates","settings"}) {
                     window.Bind(data,games,page);
                     int width=language=="ko"?760:880;
                     int height=language=="ko"?500:615;
@@ -242,6 +242,9 @@ class DesktopFixture {
             Click(window,root,actionButton(1));
             if (actionButton(1).Visibility!=Visibility.Collapsed || actionButton(0).Visibility!=Visibility.Visible)
                 throw new Exception("Updating the Skill did not clear only its own action");
+            Click(window,root,(Button)root.FindName("Settings"));
+            if (rows.Items.Count!=4 || !Find<CheckBox>((Border)rows.Items[0]).IsEnabled)
+                throw new Exception("Desktop settings controls are unavailable");
             return 0;
         } catch(Exception e) {
             File.WriteAllText("ui-error.txt",e.ToString());

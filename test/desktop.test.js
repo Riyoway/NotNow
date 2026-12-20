@@ -9,8 +9,10 @@ import { fileURLToPath } from 'node:url'
 const root = fs.mkdtempSync(path.join(os.tmpdir(),'NotNow desktop '))
 after(() => fs.rmSync(root,{recursive:true,force:true,maxRetries:5}))
 process.env.NOTNOW_HOME = root
+process.env.NOTNOW_AGENT_HOME = path.join(root,'profiles')
 const {desktopRequest: send, inspectDetection} = await import('../src/desktop-bridge.js')
 const {buildDesktop} = await import('../src/desktop.js')
+const {desktopSettings, finishDesktopInstall, removeDesktopIntegration} = await import('../src/desktop-shell.js')
 const {config} = await import('../src/config.js')
 const {activity,policy} = await import('../src/activity.js')
 const {run} = await import('../src/cli.js')
@@ -24,7 +26,7 @@ test('native panel renders all languages and its controls persist through the br
       env:{...process.env,NOTNOW_NODE:process.execPath,NOTNOW_BRIDGE:fileURLToPath(new URL('../src/desktop-bridge.js',import.meta.url))}})
     const report=file('ui-error.txt')
     assert.equal(r.status,0,fs.existsSync(report) ? fs.readFileSync(report,'utf8') : String(r.error))
-    assert.equal(fs.readdirSync(root).filter(name=>name.endsWith('.png')).length,16)
+    assert.equal(fs.readdirSync(root).filter(name=>name.endsWith('.png')).length,20)
   })
 
 test('GUI edits retain CLI preferences and game choices across select-all and refresh',()=>{
@@ -95,6 +97,44 @@ test('detection overlay reads live signals without writing protection history',(
   assert.equal(d3d.gameMatch,'none')
   assert.equal(fs.readFileSync(file('state.json'),'utf8'),before)
 })
+
+test('when tray presence is required, its absence pauses existing blocks without switching off protection',()=>{
+  const cfg = config({requireTray:true})
+  const state = {enabled:true,items:[],until:{game:9999}}
+  const request = intent(context('codex','task',root),'browser','open_url',{})
+  gate(state,request,{enabled:true,reasons:['game']},cfg,1000,true)
+  const paused = activity(state,{trayReady:false},cfg,1100)
+  assert.equal(paused.pausedByTray,true)
+  assert.equal(state.enabled,true)
+  assert.equal(gate(state,request,paused,cfg,1100).decision,'allow')
+  const resumed = activity(state,{trayReady:true,game:true,runningGame:false,shell:5,idleMs:4000},cfg,1200)
+  assert.equal(gate(state,request,resumed,cfg,1200).decision,'defer')
+})
+
+test('Windows shortcuts are owned, reversible and remember opt-outs on reinstall',
+  {skip:process.platform!=='win32'},async()=>{
+    const shortcut = path.join(process.env.NOTNOW_AGENT_HOME,'Desktop','NotNow.lnk')
+    const startup = path.join(process.env.NOTNOW_AGENT_HOME,'Startup','NotNow.lnk')
+    const set = (key,value) => desktopSettings({action:'desktopPreference',key,value})
+    const initial=await finishDesktopInstall({launch:false})
+    assert.ok(initial.startup && initial.shortcut)
+    assert.equal(initial.opened,false)
+    assert.ok(fs.existsSync(shortcut) && fs.existsSync(startup))
+    assert.equal(config().requireTray,true)
+    assert.equal(set('startWithWindows',false).startWithWindows,false)
+    assert.equal(fs.existsSync(startup),false)
+    assert.equal(set('openAfterInstall',false).openAfterInstall,false)
+    assert.equal((await finishDesktopInstall({launch:true})).opened,false)
+    assert.equal(fs.existsSync(startup),false)
+    set('desktopShortcut',false)
+    // A same-name file that NotNow did not create must be left alone.
+    fs.mkdirSync(path.dirname(shortcut),{recursive:true})
+    fs.writeFileSync(shortcut,'unrelated')
+    assert.equal(desktopSettings({action:'desktopSettings'}).desktopConflict,true)
+    assert.throws(()=>set('desktopShortcut',true),/windowsShortcutConflict/)
+    await removeDesktopIntegration()
+    assert.equal(fs.readFileSync(shortcut,'utf8'),'unrelated')
+  })
 
 test('recent items omit sensitive context and re-use explicit after-activity approvals',()=>{
   const state=loadState()

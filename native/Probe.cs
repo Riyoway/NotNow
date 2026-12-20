@@ -204,7 +204,7 @@ internal static class Probe {
         public string[] excludedProcesses = new string[0], disabledGames = new string[0];
         public string[] games, broadcastApps, meetingApps;
         public string mode;
-        public bool pressure, autoGames, inventory, foregroundDetails, checkRunningGames;
+        public bool pressure, autoGames, inventory, foregroundDetails, checkRunningGames, requireTray;
     }
 
     [MTAThread]
@@ -220,6 +220,14 @@ internal static class Probe {
             data["epic"] = catalog.EpicCount;
             Console.WriteLine(json.Serialize(data));
             return;
+        }
+        if (options.requireTray) {
+            bool ready=TrayPresence.IsReady();
+            data["trayReady"]=ready;
+            if (!ready && !options.foregroundDetails) {
+                Console.WriteLine(json.Serialize(data));
+                return;
+            }
         }
         LastInput input = new LastInput {size = 8};
         if (GetLastInputInfo(ref input)) data["idleMs"] = unchecked((uint)Environment.TickCount - input.tick);

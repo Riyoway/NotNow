@@ -64,13 +64,14 @@ internal sealed class GameRow : INotifyPropertyChanged {
 
 internal sealed class Panel : Window {
     const string Ink="#262329", Muted="#68646C", Accent="#C62D24";
-    static readonly string[] pages={"games","processes","history","updates"};
+    static readonly string[] pages={"games","processes","history","updates","settings"};
     static readonly string[] modes={"all","game","game-running","fullscreen","game-or-fullscreen","game-pointer"};
     static readonly string[] languages={"en","ja","ko","zh-CN"};
     static readonly string[] languageNames={"English","日本語","한국어","简体中文"};
     static readonly int[] symbols={0xE7FC,0xECAA,0xE81C,0xE895};
     readonly Grid root;
     readonly ListBox rows;
+    readonly SmoothWheel rowsWheel;
     readonly StackPanel tools;
     readonly CheckBox power;
     readonly RunningProcessPicker processPicker;
@@ -93,6 +94,9 @@ internal sealed class Panel : Window {
     TextBlock count;
     string query="", page="games";
     bool updating, closed, scanning;
+    bool loadingPreferences;
+    DesktopPreferences preferences;
+    readonly Dictionary<string,CheckBox> preferenceSwitches=new Dictionary<string,CheckBox>();
     int scanVersion;
     UpdateResult updateInfo, skillUpdate;
     string updateMessage;
@@ -100,7 +104,7 @@ internal sealed class Panel : Window {
     Button appUpdateButton, skillUpdateButton;
     TextBlock appUpdateDetail, skillUpdateDetail, updateSummary;
     TextBlock appUpdateStatus, skillUpdateStatus;
-    internal bool IsWorking { get { return pendingChanges!=0 || updating || processPicker.IsLoading; } }
+    internal bool IsWorking { get { return pendingChanges!=0 || updating || loadingPreferences || processPicker.IsLoading; } }
     internal bool IsChooserOpen { get { return chooser.Owner!=null; } }
 
     static Panel() { Motion.RegisterButtonHover(); }
@@ -187,6 +191,8 @@ internal sealed class Panel : Window {
         }
         tools=Get<StackPanel>("Tools");
         rows=Get<ListBox>("Rows");
+        rowsWheel=new SmoothWheel(rows);
+        new SmoothWheel(Get<ListBox>("RunningNames"));
         power=Get<CheckBox>("Power");
         processPicker=new RunningProcessPicker(root,(executable,rule)=>{
             CloseProcessPicker(false);
@@ -212,6 +218,7 @@ internal sealed class Panel : Window {
                 ShowPage(key);
                 if (key=="history") Change(new {action="read"},false);
                 if (key=="updates" && updateInfo==null && !updating) RunUpdate("updates");
+                if (key=="settings") RunPreferences();
             };
         }
         Get<Button>("Refresh").Click += delegate { Refresh(); };
@@ -264,6 +271,7 @@ internal sealed class Panel : Window {
     }
     void Refresh() {
         if (page=="updates" && model!=null) { RunUpdate("updates"); return; }
+        if (page=="settings" && model!=null) { RunPreferences(); return; }
         if (page=="games" && model!=null && !scanning) Scan();
         Change(new {action="read"},false);
     }
@@ -306,7 +314,7 @@ internal sealed class Panel : Window {
 
         if (!root.IsEnabled || new Labels(model.language).Code!=text.Code ||
             !Nav("games").IsEnabled) {
-            var scroll=FindScrollViewer(rows);
+            var scroll=SmoothWheel.FindViewer(rows);
             double offset=scroll==null?0:scroll.VerticalOffset;
             string draft=page=="processes" && process!=null?process.Text:null;
             root.IsEnabled=true;
@@ -354,6 +362,7 @@ internal sealed class Panel : Window {
     }
     void ShowPage(string nextPage,bool animate=true) {
         chooser.Close(false);
+        rowsWheel.Stop();
         CloseProcessPicker(false);
         page=nextPage;
         text=new Labels(model.language);
@@ -366,8 +375,13 @@ internal sealed class Panel : Window {
         Get<TextBlock>("ModeLabel").Text=text["mode"];
         for (int i=0;i<pages.Length;i++) {
             Nav(pages[i]).IsEnabled=true;
-            Rail(Nav(pages[i]).Name,symbols[i],text[pages[i]],pages[i]==page);
+            if (pages[i]!="settings") Rail(Nav(pages[i]).Name,symbols[i],text[pages[i]],pages[i]==page);
         }
+        var settings=Nav("settings");
+        settings.Content=Glyph(0xE713,page=="settings"?"#FF8171":"#C6C2CD");
+        settings.Background=Brush(page=="settings"?"#473338":"#252329");
+        settings.ToolTip=text["settings"];
+        NameControl(settings,text["settings"]);
         Rail("Language",0xE774,languageNames[text.Index],false,true);
         SyncControls();
         Get<TextBlock>("Title").Text=text[page=="games"?"library":page];
@@ -386,7 +400,8 @@ internal sealed class Panel : Window {
         if (page=="games") GamePage();
         else if (page=="processes") ProcessPage();
         else if (page=="history") HistoryPage();
-        else UpdatePage();
+        else if (page=="updates") UpdatePage();
+        else SettingsPage();
         if (animate) Motion.Reveal(Get<Grid>("PageSurface"),180,4);
     }
 
@@ -518,15 +533,6 @@ internal sealed class Panel : Window {
             rows.Items.Insert(i,row);
         }
     }
-    static ScrollViewer FindScrollViewer(DependencyObject parent) {
-        var viewer=parent as ScrollViewer;
-        if (viewer!=null) return viewer;
-        for (int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++) {
-            viewer=FindScrollViewer(VisualTreeHelper.GetChild(parent,i));
-            if (viewer!=null) return viewer;
-        }
-        return null;
-    }
     static Border Row(UIElement child) {
         return new Border {Child=child,Background=Brush("#FFFFFF"),Padding=new Thickness(15,12,13,12),
             BorderThickness=new Thickness(0,0,0,1),BorderBrush=Brush("#EFEDF0")};
@@ -585,6 +591,79 @@ internal sealed class Panel : Window {
         });
         Get<TextBlock>("Empty").Text=rows.Items.Count==0?text["emptyProcesses"]:"";
     }
+    void SettingsPage() {
+        preferenceSwitches.Clear();
+        PreferenceRow("startWithWindows","startWithWindowsHint");
+        PreferenceRow("desktopShortcut","desktopShortcutHint");
+        PreferenceRow("openAfterInstall","openAfterInstallHint");
+        PreferenceRow("requireTray","requireTrayHint");
+        SyncPreferences();
+        Get<TextBlock>("Empty").Text="";
+    }
+
+    void PreferenceRow(string key,string hint) {
+        var item=new DockPanel();
+        var toggle=new CheckBox {Style=(Style)root.Resources["Switch"],Margin=new Thickness(8,0,0,0)};
+        NameControl(toggle,text[key]);
+        toggle.Click+=delegate {
+            Motion.Switch(toggle);
+            RunPreferences(key,toggle.IsChecked==true);
+        };
+        preferenceSwitches.Add(key,toggle);
+        AddDocked(item,toggle,Dock.Right);
+        var info=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
+        var title=Label(text[key],15);
+        title.FontWeight=FontWeights.SemiBold;
+        info.Children.Add(title);
+        var detail=Label(text[hint],13,Muted);
+        detail.Margin=new Thickness(0,4,0,0);
+        detail.TextWrapping=TextWrapping.Wrap;
+        info.Children.Add(detail);
+        item.Children.Add(info);
+        rows.Items.Add(Row(item));
+    }
+
+    void SyncPreferences() {
+        foreach (var toggle in preferenceSwitches.Values)
+            toggle.IsEnabled=preferences!=null && !loadingPreferences;
+        if (preferences==null) return;
+
+        preferenceSwitches["startWithWindows"].IsChecked=preferences.startWithWindows;
+        preferenceSwitches["desktopShortcut"].IsChecked=preferences.desktopShortcut;
+        preferenceSwitches["openAfterInstall"].IsChecked=preferences.openAfterInstall;
+        preferenceSwitches["requireTray"].IsChecked=preferences.requireTray;
+        if(preferences.startupConflict) preferenceSwitches["startWithWindows"].IsEnabled=false;
+        if(preferences.desktopConflict) preferenceSwitches["desktopShortcut"].IsEnabled=false;
+        Message(preferences.startupConflict || preferences.desktopConflict?"windowsShortcutConflict":"");
+    }
+
+    async void RunPreferences(string key=null,bool value=false) {
+        if (closed || loadingPreferences) return;
+        loadingPreferences=true;
+        if (page=="settings") {
+            SyncPreferences();
+            Feedback(key==null?"loading":"saving");
+        }
+        string failure=null;
+        await operation.WaitAsync();
+        try {
+            if (closed) return;
+            var snapshot=await Task.Run(()=>Bridge.Preferences(new {
+                action=key==null?"desktopSettings":"desktopPreference",key=key,value=value
+            }));
+            if (snapshot.error==null) preferences=snapshot;
+            else failure=snapshot.error;
+        } catch (Exception) {
+            failure="windowsShortcutsFailed";
+        } finally {
+            loadingPreferences=false;
+            operation.Release();
+        }
+        if (page!="settings" || closed) return;
+        SyncPreferences();
+        Feedback(failure!=null?failure:key!=null?"saved":"",failure!=null);
+    }
+
     void UpdatePage() {
         Get<Button>("Refresh").Content=text["checkUpdates"];
         Get<TextBlock>("Empty").Text="";

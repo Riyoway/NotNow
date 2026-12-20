@@ -15,6 +15,7 @@ const help = [
   '  notnow tray [stop]                 Start or stop the Windows tray icon',
   '  notnow overlay [stop]              Start or stop the Windows detection overlay',
   '  notnow install [--agents LIST]     Auto-detect or specify --agents "codex,claude"',
+  '          [--no-launch | --no-desktop]  Skip opening the GUI or all Windows desktop integration',
   '  notnow doctor | status | config    Inspect integrations, activity or settings',
   '  notnow enable | disable            Switch protection on or off',
   '  notnow mode all|game|game-running|fullscreen|game-or-fullscreen|game-pointer',
@@ -107,14 +108,27 @@ export function run(command, args) {
     return { home, probe }
   }
   if (command === 'install') {
-    const [, options] = parse(args, 0, ['agents'])
+    const [, options] = parse(args, 0, ['agents'], ['no-launch','no-desktop'])
     // PowerShell can pass an unquoted comma list through npm's .ps1 shim as one space-joined argument.
-    if (options.agents === undefined) return install()
-    const agents = options.agents.split(/[,\s]+/).filter(Boolean)
-    if (!agents.length) throw Error('Specify at least one agent with --agents.')
-    return install(agents)
+    const agents = options.agents?.split(/[,\s]+/).filter(Boolean)
+    if (agents && !agents.length) throw Error('Specify at least one agent with --agents.')
+    const result = install(agents)
+    if (platform !== 'windows' || options['no-desktop'] || process.env.NOTNOW_AGENT_HOME ||
+        result.agents.every(agent => agent === 'universal')) return result
+    return import('./desktop-shell.js').then(async ({finishDesktopInstall}) => ({
+      ...result, desktop:await finishDesktopInstall({launch:!options['no-launch']})
+    }))
   }
-  if (command === 'uninstall') { parse(args, 0); return uninstall() }
+  if (command === 'uninstall') {
+    parse(args, 0)
+    const result = uninstall()
+    if (platform !== 'windows') return result
+    return import('./desktop-shell.js').then(async ({removeDesktopIntegration}) => {
+      try { await removeDesktopIntegration() }
+      catch { result.warning='Could not fully remove Windows desktop integration.' }
+      return result
+    })
+  }
   if (command === 'config') return { path: file('config.json'), settings: config() }
   if (['enable','disable'].includes(command)) {
     parse(args, 0)

@@ -9,7 +9,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 
 internal class DetectionStatus {
-    public bool enabled, @protected, excluded, fullscreenGame;
+    public bool enabled, @protected, excluded, fullscreenGame, pausedByTray;
     public bool? game, runningGame, fullscreen, pointerInside;
     public string mode, language, unavailable, error;
     public string foregroundApp, foregroundExe, gameMatch, runningGameExe;
@@ -139,7 +139,7 @@ internal sealed class DetectionOverlay : Window {
         signals.Text=SignalText("fullscreenReason",data.fullscreen);
         if (data.pointerInside.HasValue || data.mode=="game-pointer")
             signals.Text+="   "+SignalText("overlayPointer",data.pointerInside);
-        headline.Text=text[!data.enabled?"overlayDisabled":data.@protected?"overlayProtected":"overlayClear"];
+        headline.Text=text[data.pausedByTray?"trayPaused":!data.enabled?"overlayDisabled":data.@protected?"overlayProtected":"overlayClear"];
         headline.Foreground=!data.enabled?Muted:data.@protected?Red:Green;
         mode.Text=text["mode"]+"  ·  "+text[data.mode];
         var cooling=data.cooling??new string[0];

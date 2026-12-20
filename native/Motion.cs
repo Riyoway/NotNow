@@ -7,6 +7,7 @@ using System.Windows.Media.Animation;
 
 internal static class Motion {
     public static bool Enabled { get { return SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast; } }
+    internal static KeySpline EaseOut() { return new KeySpline(.23,1,.32,1); }
 
     public static void RegisterButtonHover() {
         EventManager.RegisterClassHandler(typeof(Button),Mouse.MouseEnterEvent,new MouseEventHandler(SetHover));
@@ -65,7 +66,7 @@ internal static class Motion {
         };
         animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(from,KeyTime.FromTimeSpan(TimeSpan.Zero)));
         animation.KeyFrames.Add(new SplineDoubleKeyFrame(to,KeyTime.FromTimeSpan(animation.Duration.TimeSpan),
-            new KeySpline(.23,1,.32,1)));
+            EaseOut()));
         if (completed!=null) animation.Completed+=delegate { completed(); };
         animation.Freeze();
         return animation;

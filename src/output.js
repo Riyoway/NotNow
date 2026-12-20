@@ -61,7 +61,8 @@ export function summaryLines(command, r, { color=false, columns=80 } = {}) {
 
   function status(s) {
     if (!s) return
-    const state = !s.enabled ? red('○ Disabled') : s.protected ? yellow('● Protected') : green('● Clear')
+    const state = s.pausedByTray ? yellow('○ Paused · tray closed') :
+      !s.enabled ? red('○ Disabled') : s.protected ? yellow('● Protected') : green('● Clear')
     if (columns < 58) {
       row('Protection',state)
       row('Mode',bold(s.mode))
@@ -132,12 +133,19 @@ export function summaryLines(command, r, { color=false, columns=80 } = {}) {
         (r.added.length ? green(r.added.length + ' files updated') : dim('No changes')))
       if (r.probe !== 'ready') lines.push(probe(r.probe))
       for (const path of r.preserved) note('Preserved: ' + path)
+      if (r.desktop) {
+        row('Windows',field('Startup',r.desktop.startup?'on':'off') + sep +
+          field('Desktop shortcut',r.desktop.shortcut?'on':'off'))
+        if (r.desktop.opened) row('GUI',green('Opened'))
+        for (const warning of r.desktop.warnings) note(warning)
+      }
       if (r.added.length) next('Restart clients and review their hooks.' +
         (r.agents.includes('codex') ? ' In Codex, open ' + cyan('/hooks') + '.' : ''))
       break
     case 'uninstall':
       lines.push(ok + '  Removed NotNow entries from ' + bold(r.removed.length) + ' files.')
       for (const path of r.preserved) note('Preserved: ' + path)
+      if (r.warning) note(r.warning)
       row('Kept data',clean(r.retained))
       next('Restart affected clients.')
       break

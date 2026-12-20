@@ -20,7 +20,7 @@ export function hook(agent, event, payload, probe = sample) {
   const pressure = cfg.mode === 'all' && (prompt ? candidates.some(i => i.kind === 'heavy') : request.kind === 'heavy')
   const manual = snapshot.dnd && (!snapshot.dnd.until || snapshot.dnd.until > Date.now())
   if (manual && prompt) return {}
-  const raw = manual ? null : probe(cfg, pressure)
+  const raw = manual && !cfg.requireTray ? null : probe(cfg, pressure)
   return transaction(state => {
     const now = Date.now()
     // Manual protection already settles the decision. If it just ended, require a fresh sample.

@@ -16,6 +16,7 @@ export const suggestions = {
 export const kinds = Object.keys(suggestions)
 export const defaults = {
   mode: 'all', autoGames: true,
+  startWithWindows: true, desktopShortcut: true, openAfterInstall: true, requireTray: false,
   uiLanguage: 'auto', disabledGames: [], excludedProcesses: [],
   recentSeconds: 15, idleSeconds: 120, cooldownSeconds: 30,
   cpuThreshold: 85, gpuThreshold: 85, releaseMargin: 10,
@@ -36,6 +37,8 @@ export function config(input = readJson(file('config.json'), {})) {
   const settings = { ...defaults, ...input }
   requireValid(['all','game','game-running','fullscreen','game-or-fullscreen','game-pointer'].includes(settings.mode), 'mode')
   requireValid(typeof settings.autoGames === 'boolean', 'autoGames')
+  for (const name of ['startWithWindows','desktopShortcut','openAfterInstall','requireTray'])
+    requireValid(typeof settings[name] === 'boolean', name)
   requireValid(['auto','en','ja','ko','zh-CN'].includes(settings.uiLanguage), 'uiLanguage')
   for (const [key, value] of Object.entries(defaults)) {
     const current = settings[key]

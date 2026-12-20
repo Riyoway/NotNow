@@ -42,7 +42,9 @@ notnow doctor
 
 ### Windows tray and settings
 
-Run `notnow gui` to open settings and add the NotNow icon beside the Windows clock. For the icon alone, run `notnow tray`. Windows may put the icon in the hidden icons menu. Left-click to open settings. Closing the window releases the interface and leaves the tray icon available for this session. Right-click to quit or run `notnow tray stop` before updating or uninstalling. Protection works independently of the tray.
+Run `notnow gui` to open settings and add the NotNow icon beside the Windows clock. For the icon alone, run `notnow tray`. Windows may put the icon in the hidden icons menu. Left-click to open settings. Closing the window releases the interface and leaves the tray icon available for this session. Right-click to quit or run `notnow tray stop` before updating or uninstalling. With the default Windows desktop setup, exiting the tray pauses protection until it starts again.
+
+After `notnow install`, the Windows GUI opens, a NotNow desktop shortcut is created, and the tray is registered to start at sign-in. The **Settings** gear controls those behaviors and whether protection pauses when the tray closes. Use `--no-launch` to skip opening this time or `--no-desktop` for an integrations-only install.
 
 Open **Updates** to check the app and managed Skills against GitHub. Update actions appear only when there is something to apply. The app rebuilds and reopens after a successful update. **Update Skills** refreshes NotNow-managed copies from GitHub and preserves locally edited copies. Skills installed through a separate manager remain that manager's responsibility.
 

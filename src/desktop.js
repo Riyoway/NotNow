@@ -3,14 +3,15 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import { home, file, digest, locked, ensure } from './store.js'
+import { home, file, digest, locked, ensure, readJson, writeJson } from './store.js'
 import { probeStatus, setup } from './platform.js'
 
 const source = name => fileURLToPath(new URL('../' + name, import.meta.url))
 const files = [
   'native/GameCatalog.cs','native/Desktop.cs','native/Panel.cs','native/Artwork.cs',
   'native/Motion.cs','native/ChoiceMenu.cs','native/RunningProcessPicker.cs','native/ProcessImage.cs','native/RunningApp.cs',
-  'native/DetectionOverlay.cs','native/GifLogo.cs'
+  'native/DetectionOverlay.cs','native/GifLogo.cs','native/TrayPresence.cs','native/DesktopShortcut.cs',
+  'native/SmoothWheel.cs'
 ]
 const resources = ['native/Theme.xaml','native/Languages.json','assets/notnow.gif','assets/notnow.ico']
 
@@ -52,20 +53,41 @@ export function buildDesktop(extra = []) {
 }
 
 export function prepareDesktop(action) {
-  return locked('desktop', () => {
+  const trayStart = ['gui','tray','gui-restart'].includes(action)
+  const exe = locked('desktop', () => {
     if (!['stop','overlay-stop'].includes(action) && probeStatus() !== 'ready') setup()
-    return buildDesktop()
+    const target = buildDesktop()
+    if (trayStart) {
+      const record = {executable:target,node:process.execPath,bridge:source('src/desktop-bridge.js')}
+      const launch = file('desktop-launch.json')
+      if (JSON.stringify(readJson(launch,null)) !== JSON.stringify(record)) writeJson(launch,record)
+    }
+    return target
   })
+  if (trayStart) {
+    locked('config', () => {
+      const target=file('config.json')
+      const settings=readJson(target,{})
+      if (!Object.hasOwn(settings,'requireTray')) writeJson(target,{...settings,requireTray:true})
+    })
+  }
+  return exe
 }
 
 export async function desktop(action) {
   if (process.platform !== 'win32') throw Error('Start the desktop controls from Windows.')
   const exe = prepareDesktop(action)
-  const child = spawn(exe,[action],{
+  const options = {
     cwd:home, detached:true, windowsHide:true, stdio:'ignore',
     env:{...process.env, NOTNOW_HOME:home, NOTNOW_NODE:process.execPath,
       NOTNOW_BRIDGE:source('src/desktop-bridge.js')}
-  })
+  }
+  if (['stop','overlay-stop'].includes(action)) {
+    const result = spawnSync(exe,[action],{...options,detached:false,timeout:17000})
+    if (result.error || result.status !== 0) throw Error('Windows controls did not close in time.')
+    return { action }
+  }
+  const child = spawn(exe,[action],options)
   await new Promise((resolve,reject) => {
     child.once('error',reject)
     child.once('spawn',resolve)

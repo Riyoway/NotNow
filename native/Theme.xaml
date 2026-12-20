@@ -188,7 +188,11 @@
         <Image Name="Logo" Height="38" Width="38"/>
         <TextBlock Margin="10,0,0,0" Foreground="#FFFFFF" Text="NotNow" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center"/>
       </StackPanel>
-      <Button Name="Language" DockPanel.Dock="Bottom" Style="{StaticResource RailButton}"/>
+      <DockPanel DockPanel.Dock="Bottom">
+        <Button Name="Settings" DockPanel.Dock="Right" Width="42" Margin="6,2,0,2"
+                HorizontalContentAlignment="Center" Style="{StaticResource RailButton}"/>
+        <Button Name="Language" Style="{StaticResource RailButton}"/>
+      </DockPanel>
       <StackPanel>
         <Border Background="#383137" BorderBrush="#50434A" BorderThickness="1" CornerRadius="12" Padding="9,7,5,7" Margin="0,0,0,17">
           <DockPanel>
@@ -242,7 +246,7 @@
           <Grid Grid.Row="1">
             <ListBox Name="RunningNames" ItemContainerStyle="{StaticResource ProcessChoice}" Background="Transparent"
                      BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <DockPanel ToolTip="{Binding Caption}">
