@@ -71,9 +71,7 @@ internal sealed class Panel : Window {
     Button running;
     StackPanel processActions;
     readonly SemaphoreSlim operation=new SemaphoreSlim(1);
-    readonly Popup chooser=new Popup {StaysOpen=true,AllowsTransparency=true};
-    readonly List<Button> choices=new List<Button>();
-    Button chooserOwner;
+    readonly ChoiceMenu chooser;
     int pendingChanges;
     string changeError;
     bool saveRequested;
@@ -94,7 +92,9 @@ internal sealed class Panel : Window {
     Button appUpdateButton, skillUpdateButton;
     TextBlock appUpdateDetail, skillUpdateDetail, updateSummary;
     internal bool IsWorking { get { return pendingChanges!=0 || updating || processPicker.IsLoading; } }
-    internal bool IsChooserOpen { get { return chooserOwner!=null; } }
+    internal bool IsChooserOpen { get { return chooser.Owner!=null; } }
+
+    static Panel() { Motion.RegisterButtonHover(); }
 
     T Get<T>(string name) where T:FrameworkElement { return (T)root.FindName(name); }
     static SolidColorBrush Brush(string hex) {
@@ -133,7 +133,14 @@ internal sealed class Panel : Window {
             symbol.Margin=new Thickness(0,0,11,0);
             AddDocked(contents,symbol,Dock.Left);
         }
-        if (menu) AddDocked(contents,Glyph(0xE70D,"#C6C2CD"),Dock.Right);
+        if (menu) {
+            var arrow=Glyph(0xE70D,"#C6C2CD");
+            arrow.RenderTransformOrigin=new Point(.5,.5);
+            var turn=new RotateTransform(chooser.Owner==button?180:0);
+            arrow.RenderTransform=turn;
+            button.Tag=turn;
+            AddDocked(contents,arrow,Dock.Right);
+        }
         var title=Label(name,14,selected ? "#FFFFFF" : "#E2DFE6");
         if (selected) title.FontWeight=FontWeights.SemiBold;
         if (id=="Mode") title.TextWrapping=TextWrapping.Wrap;
@@ -143,76 +150,15 @@ internal sealed class Panel : Window {
         NameControl(button,name);
     }
     void Choose(Button button,string[] keys,string[] names,string current,string action) {
-        bool same=chooserOwner==button;
-        CloseChooser(false);
-        if (same) return;
-        chooserOwner=button;
-        button.BorderBrush=Brush("#A6675E");
-        chooser.PlacementTarget=button;
-        chooser.Placement=button.Name=="Language"?PlacementMode.Top:PlacementMode.Bottom;
-        var menu=new StackPanel {Background=Brush("#FFFDFB")};
-        var popupCard=new Border {
-            Child=menu,Background=menu.Background,CornerRadius=new CornerRadius(12),
-            BorderThickness=new Thickness(1),BorderBrush=Brush("#E7DDD7"),
-            Margin=new Thickness(0,6,6,6),Padding=new Thickness(6),
-            MinWidth=214
-        };
-        int active=Array.IndexOf(keys,current);
-        for (int i=0;i<keys.Length;i++) {
-            string key=keys[i];
-            var choice=new DockPanel();
-            if (i==active) AddDocked(choice,Glyph(0xE73E,Accent),Dock.Right);
-            choice.Children.Add(Label(names[i]));
-            var option=new Button {
-                Style=(Style)root.Resources["Choice"],Content=choice,
-                Background=Brush(i==active?"#F9EAE5":"Transparent")
-            };
-            NameControl(option,names[i]);
-            AutomationProperties.SetItemStatus(option,i==active?text["currentChoice"]:"");
-            option.Click += delegate {
-                CloseChooser(true);
-                if (key!=current) Change(new {action=action,value=key});
-            };
-            menu.Children.Add(option);
-            choices.Add(option);
-        }
-        popupCard.PreviewKeyDown+=ChooserKeys;
-        chooser.Child=popupCard;
-        chooser.IsOpen=true;
-        Motion.Reveal(popupCard,160,button.Name=="Language"?3:-3);
-        var focus=choices[Math.Max(0,active)];
-        Dispatcher.BeginInvoke(new Action(()=> { if(chooserOwner==button) focus.Focus(); }),
-            System.Windows.Threading.DispatcherPriority.Input);
-    }
-    void CloseChooser(bool focus) {
-        var trigger=chooserOwner;
-        if (trigger==null) return;
-        chooserOwner=null;
-        chooser.IsOpen=false;
-        chooser.Child=null;
-        chooser.PlacementTarget=null;
-        choices.Clear();
-        trigger.ClearValue(Control.BorderBrushProperty);
-        if (focus) trigger.Focus();
-    }
-    void ChooserKeys(object sender,KeyEventArgs e) {
-        if (!IsChooserOpen) return;
-        if (e.Key==Key.Escape || e.Key==Key.Tab) {
-            var trigger=chooserOwner;
-            CloseChooser(true);
-            if (e.Key==Key.Tab) trigger.MoveFocus(new TraversalRequest(
-                Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?FocusNavigationDirection.Previous:FocusNavigationDirection.Next));
-            e.Handled=true;
+        bool animated=button.IsMouseOver;
+        if (chooser.Owner==button) {
+            chooser.Close(true,animated);
             return;
         }
-        int index=choices.FindIndex(choice=>choice.IsKeyboardFocusWithin);
-        if (e.Key==Key.Down) index=(index+1)%choices.Count;
-        else if (e.Key==Key.Up) index=index<1?choices.Count-1:index-1;
-        else if (e.Key==Key.Home) index=0;
-        else if (e.Key==Key.End) index=choices.Count-1;
-        else return;
-        choices[index].Focus();
-        e.Handled=true;
+        chooser.Open(button,names,Array.IndexOf(keys,current),text["currentChoice"],index=>{
+            var key=keys[index];
+            if (key!=current) Change(new {action=action,value=key});
+        },animated);
     }
 
     public Panel(bool start=true,string initialPage="games") {
@@ -222,6 +168,7 @@ internal sealed class Panel : Window {
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         FontFamily=new FontFamily("Segoe UI, Yu Gothic UI, Malgun Gothic, Microsoft YaHei UI");
         root=(Grid)XamlReader.Parse(global::Resources.Read("Theme.xaml"));
+        chooser=new ChoiceMenu(Get<Canvas>("ChoiceLayer"),(Style)root.Resources["Choice"]);
         Content=root;
         using (var stream=global::Resources.Open("notnow.gif")) {
             var image=new GifBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames[0];
@@ -263,15 +210,12 @@ internal sealed class Panel : Window {
         Get<Button>("Refresh").Click += delegate { Refresh(); };
         rows.AddHandler(ButtonBase.ClickEvent,new RoutedEventHandler(RowClick));
         PreviewMouseDown += delegate(object sender,MouseButtonEventArgs e) {
-            var target=e.OriginalSource as Visual;
-            if (chooserOwner!=null && target!=chooserOwner &&
-                (target==null || !chooserOwner.IsAncestorOf(target))) CloseChooser(false);
+            if (chooser.Owner!=null && !chooser.Contains(e.OriginalSource as DependencyObject))
+                chooser.Close(false,true);
         };
-        PreviewKeyDown += ChooserKeys;
-        Deactivated += delegate { CloseChooser(false); };
-        LocationChanged += delegate { CloseChooser(false); };
-        SizeChanged += delegate { CloseChooser(false); };
-        Closed += delegate {CloseChooser(false); processPicker.Close(); closed=true; scanVersion++;};
+        PreviewKeyDown += delegate(object sender,KeyEventArgs e) { chooser.OnKeyDown(e); };
+        Deactivated += delegate { chooser.Close(false); };
+        Closed += delegate {chooser.Close(false); processPicker.Close(); closed=true; scanVersion++;};
         root.IsEnabled=false;
         Get<TextBlock>("Empty").Text=text["loading"];
         if (start) Loaded += delegate { Refresh(); };
@@ -397,7 +341,7 @@ internal sealed class Panel : Window {
         Message("");
     }
     void ShowPage(string nextPage,bool animate=true) {
-        CloseChooser(false);
+        chooser.Close(false);
         CloseProcessPicker(false);
         page=nextPage;
         text=new Labels(model.language);

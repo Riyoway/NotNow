@@ -9,7 +9,7 @@ import { probeStatus, setup } from './platform.js'
 const source = name => fileURLToPath(new URL('../' + name, import.meta.url))
 const files = [
   'native/GameCatalog.cs','native/Desktop.cs','native/Panel.cs','native/Artwork.cs',
-  'native/Motion.cs','native/RunningProcessPicker.cs','native/ProcessImage.cs','native/RunningApp.cs'
+  'native/Motion.cs','native/ChoiceMenu.cs','native/RunningProcessPicker.cs','native/ProcessImage.cs','native/RunningApp.cs'
 ]
 const resources = ['native/Theme.xaml','native/Languages.json','assets/notnow.gif','assets/notnow.ico']
 

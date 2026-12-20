@@ -99,10 +99,17 @@ class DesktopFixture {
             root.UpdateLayout();
             foreach (string menu in new[]{"Mode","Language"}) {
                 var owner=(Button)root.FindName(menu);
+                var overlay=(Canvas)root.FindName("ChoiceLayer");
                 Press(owner);
                 if (!window.IsChooserOpen) throw new Exception(menu+" did not open");
+                root.UpdateLayout();
+                var card=(Grid)overlay.Children[0];
+                var labelOrigin=owner.TranslatePoint(new Point(),overlay);
+                if (Math.Abs(Canvas.GetLeft(card)-labelOrigin.X)>1 ||
+                    Canvas.GetTop(card)<0 || Canvas.GetTop(card)+card.Height>overlay.ActualHeight)
+                    throw new Exception(menu+" popover was clipped or detached from its trigger");
                 Press(owner);
-                if (window.IsChooserOpen) throw new Exception(menu+" did not close");
+                if (window.IsChooserOpen || overlay.Children.Count!=0) throw new Exception(menu+" did not close");
             }
             var rows=(ListBox)root.FindName("Rows");
             var toolbar=(StackPanel)root.FindName("Tools");

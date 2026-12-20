@@ -13,6 +13,7 @@
       <Setter Property="Padding" Value="14,8"/>
       <Setter Property="MinHeight" Value="38"/>
       <Setter Property="Foreground" Value="#302D34"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Template">
         <Setter.Value>
@@ -20,12 +21,11 @@
             <Border x:Name="shell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
               <Grid>
-                <Border x:Name="hover" CornerRadius="8" Background="#0DD97660" Visibility="Collapsed" IsHitTestVisible="False"/>
+                <Border x:Name="hover" CornerRadius="8" Background="#17D97660" Opacity="0" IsHitTestVisible="False"/>
                 <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
               </Grid>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Visibility" Value="Visible"/></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="shell" Property="Opacity" Value="0.72"/></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="shell" Property="BorderBrush" Value="#FF665A"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="shell" Property="Opacity" Value="0.55"/></Trigger>
@@ -37,7 +37,8 @@
     <Style x:Key="Choice" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Margin" Value="0,1"/>
       <Setter Property="Padding" Value="12,8"/>
     </Style>
     <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -127,6 +128,52 @@
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+    <Style x:Key="ScrollTrackPage" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Vertical">
+          <Setter Property="Width" Value="12"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="0,2"
+                       Orientation="{TemplateBinding Orientation}">
+                  <Track.DecreaseRepeatButton>
+                    <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource ScrollTrackPage}"/>
+                  </Track.DecreaseRepeatButton>
+                  <Track.Thumb>
+                    <Thumb MinHeight="26" Focusable="False">
+                      <Thumb.Template>
+                        <ControlTemplate TargetType="Thumb">
+                          <Grid Background="Transparent">
+                            <Border x:Name="thumb" Width="5" CornerRadius="3" Background="#CABDB7"/>
+                          </Grid>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="thumb" Property="Background" Value="#9E8B85"/></Trigger>
+                            <Trigger Property="IsDragging" Value="True"><Setter TargetName="thumb" Property="Background" Value="#816D66"/></Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </Thumb.Template>
+                    </Thumb>
+                  </Track.Thumb>
+                  <Track.IncreaseRepeatButton>
+                    <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource ScrollTrackPage}"/>
+                  </Track.IncreaseRepeatButton>
+                </Track>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
     </Style>
   </Grid.Resources>
   <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -244,4 +291,5 @@
         AutomationProperties.LiveSetting="Polite"/>
     </Grid>
   </Grid>
+  <Canvas Name="ChoiceLayer" Grid.ColumnSpan="2" Panel.ZIndex="10"/>
 </Grid>
