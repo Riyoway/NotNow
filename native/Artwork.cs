@@ -4,9 +4,12 @@ using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 
 // Resolve local artwork on a worker thread. No game is launched and no URL is fetched.
 internal static class Artwork {
+    static readonly SemaphoreSlim decoders=new SemaphoreSlim(2);
     [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
     static extern uint ExtractIconExW(string file, int index, IntPtr[] large, IntPtr[] small, uint count);
     [DllImport("user32")] static extern bool DestroyIcon(IntPtr value);
@@ -24,7 +27,12 @@ internal static class Artwork {
             return img;
         }
     }
-    static ImageSource Icon(string path) {
+    public static async Task<ImageSource> OnWorker(Func<ImageSource> read) {
+        await decoders.WaitAsync().ConfigureAwait(false);
+        try { return await Task.Run(read).ConfigureAwait(false); }
+        finally { decoders.Release(); }
+    }
+    public static ImageSource ExecutableIcon(string path) {
         if (!File.Exists(path) || !path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) return null;
         var handles = new IntPtr[1];
         ExtractIconExW(path,0,handles,null,1);
@@ -51,7 +59,7 @@ internal static class Artwork {
             if (!String.IsNullOrEmpty(game.Launch) && !Path.IsPathRooted(game.Launch)) {
                 var path = Path.GetFullPath(Path.Combine(game.Folder,game.Launch));
                 if (path.StartsWith(game.Folder,StringComparison.OrdinalIgnoreCase)) {
-                    var image = Icon(path);
+                    var image = ExecutableIcon(path);
                     if (image != null) return image;
                 }
             }
@@ -59,7 +67,7 @@ internal static class Artwork {
                 foreach (var path in Directory.EnumerateFiles(game.Folder,"*.exe").Take(12)) {
                     if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path),
                             "unins|crash|report|redist|setup|anticheat",System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
-                    var image = Icon(path);
+                    var image = ExecutableIcon(path);
                     if (image != null) return image;
                 }
             }

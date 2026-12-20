@@ -48,7 +48,7 @@ Open **Updates** to update the app from the official GitHub checkout on `main`. 
 
 * The sidebar controls protection, detection mode and language. Settings are saved locally. The interface supports English, Japanese, Korean and Simplified Chinese.
 * **Games** lists local Steam and Epic installations. Toggle individual titles or select and clear all matches in the current search. Missing icons fall back to an initial.
-* **Processes** accepts a process name, an .exe file or an executable selected from the current Windows session. A rule applies to every executable with that base name. Exclusions and disabled titles suppress foreground triggers. Manual DND, media, microphone, recent input and load rules still apply where enabled.
+* **Processes** accepts a process name, an .exe file or a running app from the current Windows session. The picker shows app icons when available and supports searching by app or exe name. A rule applies to every executable with that base name. Exclusions and disabled titles suppress foreground triggers. Manual DND, media, microphone, recent input and load rules still apply where enabled.
 * **Recent activity** shows the latest 50 deferred operations. You can hold an item or approve one fresh retry after protection clears. Use Refresh to reload external changes.
 
 The first launch builds the desktop helper locally. The Windows tray waits for clicks. Activity checks run on demand.

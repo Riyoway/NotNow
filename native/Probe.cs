@@ -17,20 +17,6 @@ internal static class Probe {
     [DllImport("user32")] static extern bool GetCursorPos(out Point pt);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Point pt);
     [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
-    [DllImport("kernel32")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
-    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr handle);
-    [DllImport("kernel32", CharSet=CharSet.Unicode, ExactSpelling=true)]
-    static extern bool QueryFullProcessImageNameW(IntPtr handle, uint flags, System.Text.StringBuilder path, ref int size);
-
-    static string ImagePath(int pid) {
-        var handle = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
-        if (handle == IntPtr.Zero) return null;
-        try {
-            var buf = new System.Text.StringBuilder(32768);
-            int size = buf.Capacity;
-            return QueryFullProcessImageNameW(handle, 0, buf, ref size) ? buf.ToString() : null;
-        } finally { CloseHandle(handle); }
-    }
     [DllImport("user32")] static extern IntPtr GetShellWindow();
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Rect r);
@@ -122,7 +108,7 @@ internal static class Probe {
         bool excluded = Array.IndexOf(options.excludedProcesses, name) >= 0;
         bool checkOverrides = options.disabledGames.Length > 0;
         if (!excluded && options.autoGames && (checkOverrides || (!game && options.mode != "fullscreen"))) {
-            string path = ImagePath(pid);
+            string path = ProcessImage.ReadPath(pid);
             if (path != null) {
                 var catalog = GameCatalog.Detect(path);
                 game |= catalog.Games.Count > 0;

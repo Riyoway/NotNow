@@ -11,6 +11,9 @@ using System.Windows.Threading;
 using System.Threading;
 using System.Windows.Controls.Primitives;
 
+[assembly:System.Reflection.AssemblyTitle("NotNow Desktop Test App")]
+[assembly:System.Reflection.AssemblyProduct("NotNow Test Suite")]
+
 class DesktopFixture {
     static T Find<T>(DependencyObject control) where T : DependencyObject {
         if(control is T) return (T)control;
@@ -26,15 +29,19 @@ class DesktopFixture {
             System.Reflection.BindingFlags.Instance).Invoke(button,null);
     }
     static void WaitForIdle(Panel window,Grid root) {
+        PumpUntil(()=>!window.IsWorking);
+        if(!root.IsEnabled) throw new Exception("Desktop controls stayed disabled");
+        root.UpdateLayout();
+    }
+    static void PumpUntil(Func<bool> done) {
         var frame=new DispatcherFrame();
         var tick=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(20)};
         int remaining=400;
-        tick.Tick += delegate { if(!window.IsWorking || --remaining==0) frame.Continue=false; };
+        tick.Tick += delegate { if(done() || --remaining==0) frame.Continue=false; };
         tick.Start();
         Dispatcher.PushFrame(frame);
         tick.Stop();
-        if(window.IsWorking || !root.IsEnabled) throw new TimeoutException();
-        root.UpdateLayout();
+        if(!done()) throw new TimeoutException();
     }
     static void Click(Panel window,Grid root,ButtonBase button) {
         Press(button);
@@ -143,9 +150,22 @@ class DesktopFixture {
             string chosen;
             using (var self=Process.GetCurrentProcess()) chosen=self.ProcessName+".exe";
             runningSearch.Text=chosen.ToUpperInvariant();
+            var processApp=runningList.SelectedItem as RunningApp;
             if (runningList.Items.Count!=1 ||
-                !String.Equals((string)runningList.SelectedItem,chosen,StringComparison.OrdinalIgnoreCase))
+                processApp==null || !String.Equals(processApp.ExeName,chosen,StringComparison.OrdinalIgnoreCase))
                 throw new Exception("The picker did not find its running fixture process");
+            if (processApp.Name!="NotNow Desktop Test App") throw new Exception("App description was not displayed");
+            PumpUntil(()=>processApp.Icon!=null);
+            runningSearch.Text="desktop test app";
+            if (!Object.ReferenceEquals(processApp,runningList.SelectedItem))
+                throw new Exception("App name search failed");
+            runningSearch.Text="test suite";
+            if (!Object.ReferenceEquals(processApp,runningList.SelectedItem))
+                throw new Exception("App product name search failed");
+            var fallback=new RunningApp("unreadable.exe",null);
+            if (fallback.Name!="unreadable" || !fallback.Matches("UNREADABLE.EXE") || fallback.Icon!=null)
+                throw new Exception("Fallback process metadata failed");
+            runningSearch.Text=chosen.ToUpperInvariant();
             Click(window,root,(Button)root.FindName("RunningRefresh"));
             if (runningSearch.Text!=chosen.ToUpperInvariant() || runningList.Items.Count!=1)
                 throw new Exception("Process refresh reset the active search");

@@ -8,7 +8,8 @@ import { digest, ensure, file, home, readJson, writeJson } from './store.js'
 
 const source = fileURLToPath(new URL('../native/Probe.cs', import.meta.url))
 const catalog = fileURLToPath(new URL('../native/GameCatalog.cs', import.meta.url))
-const sourceHash = () => digest(hash(source) + hash(catalog))
+const processImage = fileURLToPath(new URL('../native/ProcessImage.cs', import.meta.url))
+const sourceHash = () => digest([source,catalog,processImage].map(hash).join(''))
 const exe = file('probe.exe')
 const info = file('probe.json')
 const windows = process.platform === 'win32'
@@ -37,7 +38,7 @@ export function setup() {
     .map(lib => path.join(net, lib)).concat(['Windows.Media.winmd', 'Windows.Foundation.winmd'].map(lib => path.join(win, lib)))
   try {
     const result = spawnSync(path.join(net, 'csc.exe'), [
-      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source, catalog
+      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source, catalog, processImage
     ], { ...options, cwd: home, timeout: 30000 })
     if (result.status !== 0) throw Error('Could not build the Windows probe. ' +
       (result.error?.message || result.stdout || result.stderr))

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -18,7 +19,7 @@ internal sealed class RunningProcessPicker {
     readonly Action<string> selected;
     readonly Action close;
     Labels text;
-    string[] names;
+    RunningApp[] apps;
     int refreshVersion;
     bool loading, failed;
 
@@ -38,7 +39,7 @@ internal sealed class RunningProcessPicker {
         count=(TextBlock)root.FindName("RunningCount");
 
         search.TextChanged+=delegate { Filter(false); };
-        list.SelectionChanged+=delegate { choose.IsEnabled=list.SelectedItem is string; };
+        list.SelectionChanged+=delegate { choose.IsEnabled=list.SelectedItem is RunningApp; };
         list.MouseDoubleClick+=delegate(object sender,MouseButtonEventArgs e) {
             var target=e.OriginalSource as DependencyObject;
             if (target!=null && ItemsControl.ContainerFromElement(list,target) is ListBoxItem) Choose();
@@ -50,7 +51,7 @@ internal sealed class RunningProcessPicker {
 
     public void Open(Labels labels) {
         text=labels;
-        names=null;
+        apps=null;
         failed=false;
         ruleRows.Visibility=Visibility.Hidden;
         view.Visibility=Visibility.Visible;
@@ -73,7 +74,7 @@ internal sealed class RunningProcessPicker {
         view.Visibility=Visibility.Collapsed;
         ruleRows.Visibility=Visibility.Visible;
         list.ItemsSource=null;
-        names=null;
+        apps=null;
     }
 
     async void Refresh() {
@@ -83,10 +84,10 @@ internal sealed class RunningProcessPicker {
         failed=false;
         reload.IsEnabled=false;
         count.Text=text["loading"];
-        if (names==null) hint.Text=text["loading"];
+        if (apps==null) hint.Text=text["loading"];
         try {
-            var found=await Task.Run((Func<string[]>)ReadNames);
-            if (refreshVersion==version) names=found;
+            var found=await Task.Run((Func<RunningApp[]>)ReadApps);
+            if (refreshVersion==version) apps=found;
         } catch (Win32Exception) {
             if (refreshVersion==version) failed=true;
         } catch (InvalidOperationException) {
@@ -100,17 +101,28 @@ internal sealed class RunningProcessPicker {
         }
     }
 
-    static string[] ReadNames() {
+    static RunningApp[] ReadApps() {
         int session;
         using (var self=Process.GetCurrentProcess()) session=self.SessionId;
-        var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var resolved=new Dictionary<string,RunningApp>(StringComparer.OrdinalIgnoreCase);
+        var resolvedNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unavailableNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var process in Process.GetProcesses()) {
             using (process) {
                 try {
                     if (process.SessionId!=session) continue;
                     var name=process.ProcessName;
-                    if (!String.IsNullOrWhiteSpace(name))
-                        names.Add(name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?name:name+".exe");
+                    if (String.IsNullOrWhiteSpace(name)) continue;
+                    string exe=name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?name:name+".exe";
+                    string path=ProcessImage.ReadPath(process.Id);
+                    if (path==null) {
+                        unavailableNames.Add(exe);
+                        continue;
+                    }
+                    if (resolved.ContainsKey(path)) continue;
+                    string leaf=Path.GetFileName(path);
+                    resolved[path]=new RunningApp(leaf.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?leaf:exe,path);
+                    resolvedNames.Add(exe);
                 } catch (InvalidOperationException) {
                     // The process can exit during enumeration.
                 } catch (Win32Exception) {
@@ -118,28 +130,32 @@ internal sealed class RunningProcessPicker {
                 }
             }
         }
-        return names.OrderBy(name=>name,StringComparer.OrdinalIgnoreCase).ToArray();
+        return resolved.Values.Concat(unavailableNames.Where(exe=>!resolvedNames.Contains(exe))
+                .Select(exe=>new RunningApp(exe,null)))
+            .OrderBy(app=>app.Name,StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(app=>app.ExeName,StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     void Filter(bool keepSelection) {
         if (!IsOpen || text==null) return;
-        string previous=keepSelection?list.SelectedItem as string:null;
+        var previous=keepSelection?list.SelectedItem as RunningApp:null;
         string query=search.Text.Trim();
-        var matches=(names??new string[0]).Where(name=>name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+        var matches=(apps??new RunningApp[0]).Where(app=>app.Matches(query)).ToArray();
         list.ItemsSource=matches;
-        if (previous!=null && matches.Contains(previous)) list.SelectedItem=previous;
-        else list.SelectedIndex=matches.Length>0?0:-1;
-        choose.IsEnabled=list.SelectedItem is string;
-        hint.Text=loading && names==null?text["loading"]:
-            failed && names==null?text["runningReadFailed"]:
+        var retained=previous==null?null:matches.FirstOrDefault(app=>
+            String.Equals(app.Key,previous.Key,StringComparison.OrdinalIgnoreCase));
+        list.SelectedIndex=retained==null?(matches.Length>0?0:-1):Array.IndexOf(matches,retained);
+        choose.IsEnabled=list.SelectedItem is RunningApp;
+        hint.Text=loading && apps==null?text["loading"]:
+            failed && apps==null?text["runningReadFailed"]:
             matches.Length!=0?"":text[query.Length==0?"noRunning":"noRunningMatch"];
-        count.Text=failed && names!=null?text["runningReadFailed"]:loading?text["loading"]:
-            names==null?"":String.Format(text["runningCount"],matches.Length);
+        count.Text=failed && apps!=null?text["runningReadFailed"]:loading?text["loading"]:
+            apps==null?"":String.Format(text["runningCount"],matches.Length);
     }
 
     void Choose() {
-        var executable=list.SelectedItem as string;
-        if (executable!=null) selected(executable);
+        var app=list.SelectedItem as RunningApp;
+        if (app!=null) selected(app.ExeName);
     }
     void Keys(object sender,KeyEventArgs e) {
         if (e.Key==Key.Escape) {

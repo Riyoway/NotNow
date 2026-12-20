@@ -39,7 +39,7 @@
   "processName": ["Process name","プロセス名","프로세스 이름","进程名称"],
   "runningProcesses": ["Running processes","起動中から選ぶ","실행 중인 프로세스","运行中的进程"],
   "closeRunning": ["Close list","一覧を閉じる","목록 닫기","关闭列表"],
-  "findRunning": ["Search by executable name","実行ファイル名で検索","실행 파일 이름으로 검색","按可执行文件名搜索"],
+  "findRunning": ["Search by app or exe name","アプリ名またはexe名で検索","앱 이름 또는 exe 이름으로 검색","按应用名称或 exe 文件名搜索"],
   "useProcess": ["Use selected process","選んだプロセスを使う","선택한 프로세스 사용","使用所选进程"],
   "runningCount": ["{0} results","{0} 件","결과 {0}개","{0} 条结果"],
   "runningReadFailed": ["Could not load running processes. Try refreshing.","起動中のプロセスを取得できませんでした。再読み込みしてください。","실행 중인 프로세스를 불러오지 못했습니다. 새로 고침해 주세요.","无法加载运行中的进程，请试着刷新。"],

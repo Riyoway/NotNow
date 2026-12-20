@@ -23,7 +23,6 @@ internal sealed class GameRow : INotifyPropertyChanged {
     public GameCatalog.Game Source { get; private set; }
     public event PropertyChangedEventHandler PropertyChanged;
     ImageSource art;
-    static readonly SemaphoreSlim decoders = new SemaphoreSlim(2);
     bool requested;
     bool active;
     public ImageSource Art {
@@ -36,9 +35,7 @@ internal sealed class GameRow : INotifyPropertyChanged {
     // The virtualized row first asks for artwork when brought into view.
     async void LoadIcon() {
         requested=true;
-        await decoders.WaitAsync();
-        try { Art=await Task.Run(()=>Artwork.Load(Source)); }
-        finally { decoders.Release(); }
+        Art=await Artwork.OnWorker(()=>Artwork.Load(Source));
     }
     public bool Active {
         get { return active; }
