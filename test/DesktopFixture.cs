@@ -47,6 +47,11 @@ class DesktopFixture {
         Press(button);
         WaitForIdle(window,root);
     }
+    static uint Pixel(BitmapSource source,int x,int y) {
+        var pixel=new byte[4];
+        source.CopyPixels(new Int32Rect(x,y,1,1),pixel,4,0);
+        return BitConverter.ToUInt32(pixel,0);
+    }
     [STAThread]
     static int Main() {
         try {
@@ -60,6 +65,17 @@ class DesktopFixture {
                     var mark=bitmap.GetPixel(bitmap.Width/2,bitmap.Height/2);
                     if (mark.A==0 || mark.G<160) throw new Exception("The small icon lost the hand");
                 }
+            }
+            using (var stream=Resources.Open("notnow.gif")) {
+                var blink=GifLogo.Decode(stream);
+                if(blink.Length!=16 || blink[0].EndMs!=2860 || blink.Last().EndMs!=3200)
+                    throw new Exception("GIF timing was lost");
+                var first=blink[0].Image;
+                if(blink.Any(frame=>!frame.Image.IsFrozen || Pixel(frame.Image,0,0)!=0 ||
+                        Pixel(frame.Image,48,10)!=Pixel(first,48,10)))
+                    throw new Exception("A GIF delta frame lost the transparent full logo");
+                if(!blink.Any(frame=>Pixel(frame.Image,45,53)!=Pixel(first,45,53)))
+                    throw new Exception("The decoded logo does not blink");
             }
             var games=new List<GameRow>();
             foreach (var name in new[]{"Afterlight","Cloud Atlas","Highland Drift","Orbital","Signal Valley","The Last Voyage","Westbound"}) {

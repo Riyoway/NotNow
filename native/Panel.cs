@@ -180,11 +180,7 @@ internal sealed class Panel : Window {
         root=(Grid)XamlReader.Parse(global::Resources.Read("Theme.xaml"));
         chooser=new ChoiceMenu(Get<Canvas>("ChoiceLayer"),(Style)root.Resources["Choice"]);
         Content=root;
-        using (var stream=global::Resources.Open("notnow.gif")) {
-            var image=new GifBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames[0];
-            image.Freeze();
-            Get<Image>("Logo").Source=image;
-        }
+        new GifLogo(this,Get<Image>("Logo"));
         using(var stream=global::Resources.Open("notnow.ico")) {
             var icon=new IconBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
             Icon=icon.Frames.OrderBy(frame=>Math.Abs(frame.PixelWidth-32)).First();
