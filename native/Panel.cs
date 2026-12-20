@@ -70,6 +70,9 @@ internal sealed class Panel : Window {
     readonly ListBox rows;
     readonly StackPanel tools;
     readonly CheckBox power;
+    readonly RunningProcessPicker processPicker;
+    Button running;
+    StackPanel processActions;
     readonly SemaphoreSlim operation=new SemaphoreSlim(1);
     readonly Popup chooser=new Popup {StaysOpen=true,AllowsTransparency=true};
     readonly List<Button> choices=new List<Button>();
@@ -93,7 +96,7 @@ internal sealed class Panel : Window {
     bool updateError;
     Button appUpdateButton, skillUpdateButton;
     TextBlock appUpdateDetail, skillUpdateDetail, updateSummary;
-    internal bool IsWorking { get { return pendingChanges!=0 || updating; } }
+    internal bool IsWorking { get { return pendingChanges!=0 || updating || processPicker.IsLoading; } }
     internal bool IsChooserOpen { get { return chooserOwner!=null; } }
 
     T Get<T>(string name) where T:FrameworkElement { return (T)root.FindName(name); }
@@ -235,6 +238,12 @@ internal sealed class Panel : Window {
         tools=Get<StackPanel>("Tools");
         rows=Get<ListBox>("Rows");
         power=Get<CheckBox>("Power");
+        processPicker=new RunningProcessPicker(root,executable=>{
+            CloseProcessPicker(false);
+            process.Text=executable;
+            process.Focus();
+            process.CaretIndex=process.Text.Length;
+        },()=>CloseProcessPicker(true));
         power.Click += delegate {
             Motion.Switch(power);
             Change(new {action="enable",value=power.IsChecked==true});
@@ -265,7 +274,7 @@ internal sealed class Panel : Window {
         Deactivated += delegate { CloseChooser(false); };
         LocationChanged += delegate { CloseChooser(false); };
         SizeChanged += delegate { CloseChooser(false); };
-        Closed += delegate {CloseChooser(false); closed=true; scanVersion++;};
+        Closed += delegate {CloseChooser(false); processPicker.Close(); closed=true; scanVersion++;};
         root.IsEnabled=false;
         Get<TextBlock>("Empty").Text=text["loading"];
         if (start) Loaded += delegate { Refresh(); };
@@ -392,6 +401,7 @@ internal sealed class Panel : Window {
     }
     void ShowPage(string nextPage,bool animate=true) {
         CloseChooser(false);
+        CloseProcessPicker(false);
         page=nextPage;
         text=new Labels(model.language);
         displayedMode=null;
@@ -562,20 +572,39 @@ internal sealed class Panel : Window {
         var bar=new DockPanel {Margin=new Thickness(0,0,0,10)};
         var browse=ActionButton(text["browse"],delegate {
             var dialog=new OpenFileDialog {Filter="*.exe|*.exe",CheckFileExists=true,RestoreDirectory=true};
-            if (dialog.ShowDialog(this)==true) process.Text=dialog.SafeFileName;
+            if (dialog.ShowDialog(this)==true) {
+                CloseProcessPicker(false);
+                process.Text=dialog.SafeFileName;
+            }
         });
         AddDocked(bar,browse,Dock.Right);
+        running=ActionButton(text["runningProcesses"],delegate {
+            if (processPicker.IsOpen) CloseProcessPicker(true);
+            else {
+                running.Content=text["closeRunning"];
+                processActions.IsEnabled=false;
+                processPicker.Open(text);
+            }
+        });
+        AddDocked(bar,running,Dock.Right);
         process=Edit(text["processName"]+"  ·  game.exe",bar);
         process.MaxLength=199;
         tools.Children.Add(bar);
-        var line=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,
+        processActions=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,
             Margin=new Thickness(0,0,0,14)};
         var add=ActionButton(text["include"],delegate { Change(new {action="process",name=process.Text,rule="include"}); });
         add.Background=Brush(Accent); add.Foreground=Brush("#FFFFFF"); add.BorderBrush=Brush(Accent);
-        line.Children.Add(ActionButton(text["exclude"],delegate { Change(new {action="process",name=process.Text,rule="exclude"}); }));
-        line.Children.Add(add);
-        tools.Children.Add(line);
+        processActions.Children.Add(ActionButton(text["exclude"],delegate { Change(new {action="process",name=process.Text,rule="exclude"}); }));
+        processActions.Children.Add(add);
+        tools.Children.Add(processActions);
         SyncProcesses();
+    }
+    void CloseProcessPicker(bool restoreFocus) {
+        if (!processPicker.IsOpen) return;
+        processPicker.Close();
+        running.Content=text["runningProcesses"];
+        processActions.IsEnabled=true;
+        if (restoreFocus) running.Focus();
     }
     void SyncProcesses() {
         var excluded=new HashSet<string>(model.excluded);

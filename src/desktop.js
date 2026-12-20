@@ -7,7 +7,10 @@ import { home, file, digest, locked, ensure } from './store.js'
 import { probeStatus, setup } from './platform.js'
 
 const source = name => fileURLToPath(new URL('../' + name, import.meta.url))
-const files = ['native/GameCatalog.cs','native/Desktop.cs','native/Panel.cs','native/Artwork.cs','native/Motion.cs']
+const files = [
+  'native/GameCatalog.cs','native/Desktop.cs','native/Panel.cs','native/Artwork.cs',
+  'native/Motion.cs','native/RunningProcessPicker.cs'
+]
 const resources = ['native/Theme.xaml','native/Languages.json','assets/notnow.gif','assets/notnow.ico']
 
 export function buildDesktop(extra = []) {

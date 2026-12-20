@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -129,6 +130,35 @@ class DesktopFixture {
             if (!Object.ReferenceEquals(Find<TextBox>(toolbar),input) || input.Text!="NewGame.exe" ||
                 !rows.Items.Contains(originalRow))
                 throw new Exception("Save recreated unchanged process controls");
+            var processBar=(DockPanel)toolbar.Children[0];
+            var pickerToggle=(Button)processBar.Children[1];
+            Click(window,root,pickerToggle);
+            var picker=(Grid)root.FindName("RunningPicker");
+            if (picker.Visibility!=Visibility.Visible) throw new Exception("Running process picker did not open");
+            var runningList=(ListBox)root.FindName("RunningNames");
+            var runningSearch=(TextBox)root.FindName("RunningSearch");
+            var useProcess=(Button)root.FindName("RunningChoose");
+            runningSearch.Text="no-such-notnow-process-"+Guid.NewGuid().ToString("N");
+            if (runningList.Items.Count!=0 || useProcess.IsEnabled) throw new Exception("Process filter returned unrelated rows");
+            string chosen;
+            using (var self=Process.GetCurrentProcess()) chosen=self.ProcessName+".exe";
+            runningSearch.Text=chosen.ToUpperInvariant();
+            if (runningList.Items.Count!=1 ||
+                !String.Equals((string)runningList.SelectedItem,chosen,StringComparison.OrdinalIgnoreCase))
+                throw new Exception("The picker did not find its running fixture process");
+            Click(window,root,(Button)root.FindName("RunningRefresh"));
+            if (runningSearch.Text!=chosen.ToUpperInvariant() || runningList.Items.Count!=1)
+                throw new Exception("Process refresh reset the active search");
+            Click(window,root,useProcess);
+            if (picker.Visibility!=Visibility.Collapsed || !String.Equals(input.Text,chosen,StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Choosing a process did not fill the process field");
+            if (Bridge.Send(read).excluded.Length!=2) throw new Exception("Selection changed process rules");
+            Click(window,root,Find<Button>(toolbar.Children[1]));
+            if (!Bridge.Send(read).excluded.Contains(chosen.ToLowerInvariant().Replace(".exe","")))
+                throw new Exception("A running process could not be applied to an exclusion rule");
+            Click(window,root,pickerToggle);
+            Click(window,root,pickerToggle);
+            if (picker.Visibility!=Visibility.Collapsed) throw new Exception("Process picker did not close");
             Click(window,root,(Button)root.FindName("Updates"));
             if(rows.Items.Count!=2) throw new Exception("Update controls unavailable");
             return 0;
