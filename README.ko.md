@@ -87,7 +87,8 @@ npx skills add Riyoway/NotNow --skill notnow
 | `notnow mode fullscreen` | 활성 창이 모니터 전체를 덮을 때. 테두리 없는 전체 화면 포함 |
 | `notnow mode game-or-fullscreen` | 위 조건 중 하나라도 충족할 때 |
 | `notnow mode game-pointer` | 인식된 게임이 활성 창이고 마우스 포인터도 해당 창 위에 있을 때 |
-| `notnow mode all` | 미디어, 통화, 최근 입력까지 포함하는 기본 모드로 복원 |
+| `notnow mode game-running` | 등록한 실행 파일 또는 인식된 Steam·Epic 게임이 현재 Windows 세션에서 실행 중일 때. 최소화 상태 포함 |
+| `notnow mode all` | 실행 중인 게임, 미디어, 통화, 최근 입력을 모두 감지 |
 
 선택한 모드는 저장됩니다. 수동 보호, 감지 실패 시 보호, 기본 30초의 해제 유예 시간은 계속 적용됩니다. 게임이 아닌 소프트웨어도 감지될 수 있습니다. 누락된 게임은 `games`에 실행 파일 이름을 추가하세요. 직접 등록한 항목만 확인하려면 `autoGames`를 false로 설정하세요.
 

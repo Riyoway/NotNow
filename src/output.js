@@ -3,6 +3,7 @@ const list = values => values.join(', ') || 'none'
 const when = value => new Date(value).toLocaleString()
 const clean = text => String(text).replace(/[\x00-\x1f\x7f-\x9f]/g, '')
 const reasonNames = {
+  runningGame: 'game running',
   recent: 'recent input', microphone: 'microphone in use', media: 'media playing',
   dnd: 'manual DND', cpu: 'high CPU', gpu: 'high GPU', unknown: 'activity unknown'
 }

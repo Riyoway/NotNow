@@ -27,7 +27,8 @@ To add an adapter, verify its current official contract and add a descriptor, ou
 
 | Signal | Interpretation | Limits |
 | --- | --- | --- |
-| game | The foreground executable matches a configured name or a Steam or Epic install folder. The default mode also accepts a D3D fullscreen hint | Launchers can install utilities as well as games. No background process scan |
+| game | The foreground executable matches a configured name or a Steam or Epic install folder. The default mode also accepts a D3D fullscreen hint | Launchers can install utilities as well as games |
+| runningGame | An enabled game process is running in the current Windows session, including minimized and windowless processes | Sampled on demand in all and game-running modes. Exclusions and game switches apply to each candidate |
 | fullscreen | Foreground rectangle covers its monitor within two pixels | Includes borderless windows. The desktop and Explorer are excluded. Hidden borders and multiple displays can affect results |
 | presentation, busy | Windows shell presentation, busy, unavailable, quiet or app states | A hint about potential interruptions. Shell coverage varies |
 | meeting, broadcast | Configured meeting or broadcasting app is foreground | A preview may be idle. A background share can be missed |
@@ -42,7 +43,9 @@ A positive observation acts immediately. Each non-input signal gets a release de
 
 ## Game detection
 
-`notnow mode` accepts `all` (default), `game`, `fullscreen`, `game-or-fullscreen` and `game-pointer`. The four narrower modes exclude unrelated input, calls, playback and load triggers. They keep manual DND, explicit policy rules, queue decisions and cooldowns. A change of mode discards previous signal deadlines on the next sample. In narrow modes the shell D3D hint counts as fullscreen only. Missing required evidence triggers the configured unknown policy.
+`notnow mode` accepts `all` (default), `game`, `game-running`, `fullscreen`, `game-or-fullscreen` and `game-pointer`. The narrower modes exclude unrelated input, calls, playback and load triggers. They keep manual DND, explicit policy rules, queue decisions and cooldowns. A change of mode discards previous signal deadlines on the next sample. Missing required evidence triggers the configured unknown policy.
+
+`all` and `game-running` check the current Windows session for game processes. The probe checks explicitly registered executable names first and reads the Steam and Epic catalogs at most once during the running-game check. When the overlay is enabled it can display one matching executable. Normal hooks receive a boolean. Foreground exclusions apply to the matching process and do not suppress a different running game. The regular release delay starts after the last observed match. The other game modes still require the foreground window.
 
 The Windows helper uses [limited process queries](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryfullprocessimagenamew) for the foreground executable. It compares directory boundaries against Steam libraryfolders.vdf and appmanifest files, and Epic .item and LauncherInstalled.dat records. These are best-effort local formats. Custom paths, missing metadata, helper processes and software bundled with games can produce misses or false matches. No store login, game memory access or executable directory crawl is involved. The optional `notnow games` diagnostic counts existing installation directories per store even if automatic matching is disabled.
 

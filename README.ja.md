@@ -87,7 +87,8 @@ npx skills add Riyoway/NotNow --skill notnow
 | `notnow mode fullscreen` | 最前面のアプリがモニター全体を覆っている。ボーダーレスも対象 |
 | `notnow mode game-or-fullscreen` | 上のどちらかに該当する |
 | `notnow mode game-pointer` | 認識したゲームが最前面にあり、かつマウスポインターがそのウィンドウ上にある |
-| `notnow mode all` | 動画や通話、直近の入力なども含む既定の判定に戻す |
+| `notnow mode game-running` | 登録したexeや認識したSteam・Epicのゲームが現在のWindowsセッションで起動している。最小化中も対象 |
+| `notnow mode all` | 起動中のゲーム、動画、通話、直近の入力などをすべて判定 |
 
 設定は保存されます。手動保護、検出不能時の保護、既定の30秒間の解除猶予は引き続き有効です。ゲーム以外のソフトが含まれる場合もあります。未検出のゲームは設定の `games` に実行ファイル名を追加できます。手動登録だけで照合する場合は `autoGames` を false にします。
 

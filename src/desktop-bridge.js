@@ -96,6 +96,8 @@ export function inspectDetection(probe = sample, cfg = config(), snapshot = load
     foregroundExe:raw.foregroundExe ?? null,
     gameMatch:raw.gameMatch ?? 'unknown',
     game:raw.game ?? null,
+    runningGame:raw.runningGame ?? null,
+    runningGameExe:raw.runningGameExe ?? null,
     fullscreen:fullscreenGame ? true : raw.fullscreen ?? null,
     fullscreenGame,
     excluded:raw.excluded ?? false

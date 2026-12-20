@@ -18,6 +18,12 @@ internal sealed class GameCatalog {
     public int SteamCount { get { return steam.Count; } }
     public int EpicCount { get { return epic.Count; } }
 
+    public IEnumerable<Game> AtPath(string executable) {
+        if (executable == null) yield break;
+        foreach (var game in Games)
+            if (executable.StartsWith(game.Folder, StringComparison.OrdinalIgnoreCase)) yield return game;
+    }
+
     static string Local(string path) {
         if (String.IsNullOrWhiteSpace(path) || !Regex.IsMatch(path, @"^[a-zA-Z]:[\\/]")) return null;
         var full = Path.GetFullPath(path).TrimEnd('\\');

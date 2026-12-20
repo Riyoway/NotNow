@@ -23,7 +23,7 @@ export const defaults = {
   games: [], meetingApps: [], broadcastApps: ['obs64', 'obs32', 'streamlabs desktop'],
   ignoreSignals: [], unknown: 'protect', policy: {}, tools: {}
 }
-export const signals = ['game', 'fullscreen', 'broadcast', 'meeting', 'microphone', 'media',
+export const signals = ['game', 'runningGame', 'fullscreen', 'broadcast', 'meeting', 'microphone', 'media',
   'presentation', 'busy', 'recent', 'cpu', 'gpu']
 const record = x => x !== null && typeof x === 'object' && !Array.isArray(x)
 function requireValid(test, key) {
@@ -34,7 +34,7 @@ export function config(input = readJson(file('config.json'), {})) {
   requireValid(record(input), 'root')
   for (const key of Object.keys(input)) requireValid(Object.hasOwn(defaults, key), key)
   const settings = { ...defaults, ...input }
-  requireValid(['all','game','fullscreen','game-or-fullscreen','game-pointer'].includes(settings.mode), 'mode')
+  requireValid(['all','game','game-running','fullscreen','game-or-fullscreen','game-pointer'].includes(settings.mode), 'mode')
   requireValid(typeof settings.autoGames === 'boolean', 'autoGames')
   requireValid(['auto','en','ja','ko','zh-CN'].includes(settings.uiLanguage), 'uiLanguage')
   for (const [key, value] of Object.entries(defaults)) {

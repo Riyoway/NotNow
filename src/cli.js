@@ -17,7 +17,7 @@ const help = [
   '  notnow install [--agents LIST]     Auto-detect or specify --agents "codex,claude"',
   '  notnow doctor | status | config    Inspect integrations, activity or settings',
   '  notnow enable | disable            Switch protection on or off',
-  '  notnow mode all|game|fullscreen|game-or-fullscreen|game-pointer',
+  '  notnow mode all|game|game-running|fullscreen|game-or-fullscreen|game-pointer',
   '  notnow games                       Count Steam and Epic install folders',
   '  notnow dnd on [--for 1h] [--reason meeting] | dnd off',
   '  notnow check KIND                  Get a decision without adding work',

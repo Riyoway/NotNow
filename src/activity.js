@@ -8,10 +8,12 @@ export function activity(state, raw, cfg, now, pressure = false) {
   }
   const mode = cfg.mode
   const pointer = mode === 'game-pointer'
+  const running = mode === 'game-running'
   const full = mode === 'fullscreen' || mode === 'game-or-fullscreen'
   if (mode !== 'all') {
     for (const key of signals) {
-      if (key === 'game' && mode !== 'fullscreen') continue
+      if (key === 'game' && mode !== 'fullscreen' && !running) continue
+      if (key === 'runningGame' && running) continue
       if (key === 'fullscreen' && full) continue
       ignored.add(key)
     }
@@ -31,10 +33,14 @@ export function activity(state, raw, cfg, now, pressure = false) {
     if (typeof raw[key] !== 'boolean') missing.push(key)
     mark(key, raw[key] === true && (key !== 'game' || !pointer || raw.pointerInside === true))
   }
+  if (!ignored.has('runningGame')) {
+    if (typeof raw.runningGame !== 'boolean') missing.push('runningGame')
+    mark('runningGame', raw.runningGame === true)
+  }
   if (mode === 'all') mark('game', raw.shell === 3)
   if (full) mark('fullscreen', raw.shell === 3)
   if (pointer && raw.game && typeof raw.pointerInside !== 'boolean') missing.push('pointerInside')
-  if (raw.gamePathUnavailable) missing.push('gamePath')
+  if (raw.gamePathUnavailable && !running) missing.push('gamePath')
   mark('presentation', raw.shell === 4)
   mark('busy', [1, 2, 6, 7].includes(raw.shell))
   mark('recent', idle && raw.idleMs < cfg.recentSeconds * 1000)
@@ -54,9 +60,9 @@ export function activity(state, raw, cfg, now, pressure = false) {
   const cooling = signals.filter(key => state.until[key] > now && !observed.has(key))
   const reasons = [...observed, ...cooling]
   if (state.dnd) reasons.unshift('dnd')
-  const insufficient = mode === 'all'
+  const insufficient = missing.includes('runningGame') || (mode === 'all'
     ? !idle || (typeof raw.fullscreen !== 'boolean' && !Number.isInteger(raw.shell))
-    : missing.some(key => ['game','gamePath','pointerInside','fullscreen'].includes(key))
+    : missing.some(key => ['game','gamePath','pointerInside','fullscreen'].includes(key)))
   if (cfg.unknown === 'protect' && (raw.unavailable || insufficient))
     reasons.push('unknown')
   return {

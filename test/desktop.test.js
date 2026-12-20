@@ -85,11 +85,11 @@ test('detection overlay reads live signals without writing protection history',(
   assert.equal(moved.protected,false)
   writeJson(file('config.json'),{mode:'all'})
   const media=inspectDetection(()=>({foregroundApp:'Chrome',foregroundExe:'chrome.exe',
-    gameMatch:'none',game:false,fullscreen:false,shell:5,idleMs:30000,media:true}))
+    gameMatch:'none',game:false,runningGame:false,fullscreen:false,shell:5,idleMs:30000,media:true}))
   assert.equal(media.protected,true)
   assert.equal(media.gameMatch,'none')
   assert.deepEqual(media.reasons,['media'])
-  const d3d=inspectDetection(()=>({gameMatch:'none',game:false,fullscreen:false,shell:3,idleMs:30000}))
+  const d3d=inspectDetection(()=>({gameMatch:'none',game:false,runningGame:false,fullscreen:false,shell:3,idleMs:30000}))
   assert.equal(d3d.fullscreen,true)
   assert.equal(d3d.game,false)
   assert.equal(d3d.gameMatch,'none')

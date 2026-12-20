@@ -87,7 +87,8 @@ npx skills add Riyoway/NotNow --skill notnow
 | `notnow mode fullscreen` | 前台应用占满整个显示器，包括无边框全屏 |
 | `notnow mode game-or-fullscreen` | 满足以上任一条件 |
 | `notnow mode game-pointer` | 已识别的游戏位于前台，且鼠标指针位于该游戏窗口上 |
-| `notnow mode all` | 恢复默认模式，同时检测媒体播放、通话和近期输入等信号 |
+| `notnow mode game-running` | 已注册的 exe 或识别到的 Steam、Epic 游戏在当前 Windows 会话中运行，包括最小化时 |
+| `notnow mode all` | 检测运行中的游戏、媒体播放、通话和近期输入等所有默认信号 |
 
 所选模式会保存。手动保护、检测失败时的保护以及默认 30 秒的解除缓冲期仍然生效。启动器中也可能包含非游戏软件。可在 `games` 中补充未识别游戏的可执行文件名。若只想匹配手动添加的项目，请将 `autoGames` 设为 false。
 

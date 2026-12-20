@@ -65,7 +65,7 @@ internal sealed class GameRow : INotifyPropertyChanged {
 internal sealed class Panel : Window {
     const string Ink="#262329", Muted="#68646C", Accent="#C62D24";
     static readonly string[] pages={"games","processes","history","updates"};
-    static readonly string[] modes={"all","game","fullscreen","game-or-fullscreen","game-pointer"};
+    static readonly string[] modes={"all","game","game-running","fullscreen","game-or-fullscreen","game-pointer"};
     static readonly string[] languages={"en","ja","ko","zh-CN"};
     static readonly string[] languageNames={"English","日本語","한국어","简体中文"};
     static readonly int[] symbols={0xE7FC,0xECAA,0xE81C,0xE895};

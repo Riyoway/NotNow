@@ -10,7 +10,7 @@ import { context, claim, gate, decide, intent, reminder, expire } from '../src/q
 
 const cfg = config({})
 const state = () => ({ enabled:true, dnd:null, until:{}, items:[] })
-const raw = { game:false, fullscreen:false, meeting:false, broadcast:false, shell:5,
+const raw = { game:false, runningGame:false, fullscreen:false, meeting:false, broadcast:false, shell:5,
   media:false, microphone:false, idleMs:180000, cpu:10, gpu:10 }
 const clear = { enabled:true, reasons:[] }
 const gaming = { enabled:true, reasons:['game'] }

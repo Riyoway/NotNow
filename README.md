@@ -87,7 +87,8 @@ After updating, run `notnow setup` on Windows to rebuild the detector. Run `notn
 | `notnow mode fullscreen` | A foreground app fills the monitor, including borderless apps |
 | `notnow mode game-or-fullscreen` | Either condition holds |
 | `notnow mode game-pointer` | A recognized game is in the foreground **and** the pointer is over that window |
-| `notnow mode all` | Use all default signals, including media, calls and recent input |
+| `notnow mode game-running` | A registered executable or a recognized Steam or Epic game is running in this session, including when minimized |
+| `notnow mode all` | Use all default signals, including running games, media, calls and recent input |
 
 The mode persists. Manual DND, missing-signal safeguards and the default 30-second cooldown still apply. A launcher may include non-game software. Add unrecognized executable names to `games` or set `autoGames` to false for manual matching.
 

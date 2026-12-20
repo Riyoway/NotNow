@@ -1,6 +1,7 @@
 // Compiles with the Windows .NET Framework compiler. Only overlay samples include app names.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -89,7 +90,7 @@ internal static class Probe {
         return false;
     }
 
-    static void Foreground(Dictionary<string,object> data, Options options) {
+    static void Foreground(Dictionary<string,object> data, Options options, Lazy<GameCatalog> runningCatalog) {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
         var h = GetForegroundWindow();
         if (h == IntPtr.Zero) return;
@@ -116,9 +117,12 @@ internal static class Probe {
         string path = options.foregroundDetails || checkCatalog ? ProcessImage.ReadPath(pid) : null;
         if (checkCatalog) {
             if (path != null) {
-                var catalog = GameCatalog.Detect(path);
-                launcherGame = catalog.Games.Count > 0;
-                excluded = catalog.Games.Exists(g => Array.IndexOf(options.disabledGames, g.Id) >= 0);
+                var matches = runningCatalog != null && runningCatalog.IsValueCreated
+                    ? runningCatalog.Value.AtPath(path) : GameCatalog.Detect(path).Games;
+                foreach (var game in matches) {
+                    launcherGame = true;
+                    if (Array.IndexOf(options.disabledGames, game.Id) >= 0) excluded = true;
+                }
             } else if (useCatalog && !manualGame) data["gamePathUnavailable"] = true;
         }
         if (options.foregroundDetails) {
@@ -200,7 +204,7 @@ internal static class Probe {
         public string[] excludedProcesses = new string[0], disabledGames = new string[0];
         public string[] games, broadcastApps, meetingApps;
         public string mode;
-        public bool pressure, autoGames, inventory, foregroundDetails;
+        public bool pressure, autoGames, inventory, foregroundDetails, checkRunningGames;
     }
 
     [MTAThread]
@@ -221,7 +225,20 @@ internal static class Probe {
         if (GetLastInputInfo(ref input)) data["idleMs"] = unchecked((uint)Environment.TickCount - input.tick);
         int state;
         if (SHQueryUserNotificationState(out state) == 0) data["shell"] = state;
-        try { Foreground(data, options); } catch (Exception) {}
+        Lazy<GameCatalog> runningCatalog = options.checkRunningGames && options.autoGames
+            ? new Lazy<GameCatalog>(() => GameCatalog.Detect(null)) : null;
+        if (options.checkRunningGames) {
+            try {
+                string match = RunningGames.Find(options.games, options.excludedProcesses, options.disabledGames, runningCatalog);
+                data["runningGame"] = match != null;
+                if (match != null && options.foregroundDetails)
+                    data["runningGameExe"] = match.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? match : match+".exe";
+            } catch (Win32Exception) {}
+            catch (InvalidOperationException) {}
+        }
+        if (options.mode != "game-running" || options.foregroundDetails) {
+            try { Foreground(data, options, runningCatalog); } catch (Exception) {}
+        }
         if (options.mode == "all") {
             try { data["microphone"] = CaptureActive(); } catch (Exception) {}
             try { data["media"] = Playing(); } catch (Exception) {}

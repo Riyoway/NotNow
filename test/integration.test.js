@@ -17,7 +17,7 @@ const { adapters } = await import('../src/adapters.js')
 const { loadState, transaction } = await import('../src/store.js')
 const { sample, setup, platform } = await import('../src/platform.js')
 const { defaults } = await import('../src/config.js')
-const fresh = {game:false,meeting:false,broadcast:false,media:false,microphone:false,
+const fresh = {game:false,runningGame:false,meeting:false,broadcast:false,media:false,microphone:false,
   fullscreen:false,shell:5,idleMs:150000}
 const invoke = (args, input, env = process.env) => spawnSync(process.execPath,[cli,...args],
   {input,env,encoding:'utf8',windowsHide:true,cwd:root})
