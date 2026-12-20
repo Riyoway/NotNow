@@ -11,6 +11,8 @@ const help = [
   'NotNow  |  Keep working without interrupting the desktop.',
   '',
   '  notnow setup                       Prepare the local activity probe',
+  '  notnow gui                         Open Windows controls and show the tray icon',
+  '  notnow tray [stop]                 Start or stop the Windows tray icon',
   '  notnow install [--agents LIST]     Auto-detect or specify --agents "codex,claude"',
   '  notnow doctor | status | config    Inspect integrations, activity or settings',
   '  notnow enable | disable            Switch protection on or off',
@@ -75,6 +77,11 @@ function doctor() {
 export function run(command, args) {
   if (['help','--help','-h'].includes(command)) return help
   if (command === 'doctor') return doctor()
+  if (command === 'tray' || command === 'gui') {
+    const stop = command === 'tray' && args[0] === 'stop'
+    parse(args, stop ? 1 : 0)
+    return import('./desktop.js').then(({desktop}) => desktop(stop ? 'stop' : command))
+  }
   if (command === 'mode') {
     const [mode] = parse(args, 1)
     return locked('config', () => {

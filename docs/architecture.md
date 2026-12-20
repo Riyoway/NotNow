@@ -2,6 +2,14 @@
 
 The common interface is a short-lived Node process. JSON over stdin/stdout matches the host contracts and keeps activation independent of a particular editor. A separate C# executable handles Windows interop. Both are built from source in this tree. The runtime has no network client, timer service, Electron UI, account or telemetry.
 
+## Optional Windows controls
+
+`notnow tray` runs one event-driven WinForms notification icon per local state directory and Windows session. `notnow gui` also opens the settings window. The CLI compiles the desktop executable using the Windows .NET Framework compiler on first use. It reuses a checked build while the desktop sources and embedded resources match. The tray waits for shell events and local window commands. It performs no activity polling. Closing the WPF window releases its process and image buffers. The tray exits on user request or at sign-out.
+
+The panel reads local launcher metadata in a worker task. It loads images for visible rows with up to two concurrent decoders. Steam cache images and executable icon resources are read locally. Game titles, icons and paths stay in the UI process. `disabledGames` stores the store name and a truncated digest of each deselected installation path. Moving a game can require selecting its preference again. `excludedProcesses` stores executable base names, which take precedence over game matching. Exclusions suppress foreground triggers including fullscreen and D3D while other signals remain eligible. `uiLanguage` defaults to `auto` and accepts `en`, `ja`, `ko`, or `zh-CN`.
+
+The panel sends typed edits to a short-lived local Node process over stdin. The bridge reuses CLI settings validation, file locks and queue decisions. The last 50 entries show their creation time, operation, agent, status and reasons. Approval has the same scope as `resume ID --after`. The data directory and checkout must remain under the user's control.
+
 ## Decision path
 
 1. `bin/notnow.js` selects a CLI command or hook entry point. `src/adapters.js` normalizes client-specific tool names, arguments, working directories and session identities. Hook input stays in memory. Oversized or malformed input produces a generic error denial for pre-tool events and no context for prompt events.

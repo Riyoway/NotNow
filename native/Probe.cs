@@ -119,14 +119,18 @@ internal static class Probe {
         string name;
         using (var process = Process.GetProcessById(pid)) name = process.ProcessName.ToLowerInvariant();
         bool game = Array.IndexOf(options.games, name) >= 0;
-        if (!game && options.autoGames && options.mode != "fullscreen") {
+        bool excluded = Array.IndexOf(options.excludedProcesses, name) >= 0;
+        bool checkOverrides = options.disabledGames.Length > 0;
+        if (!excluded && options.autoGames && (checkOverrides || (!game && options.mode != "fullscreen"))) {
             string path = ImagePath(pid);
             if (path != null) {
                 var catalog = GameCatalog.Detect(path);
-                game = catalog.SteamCount + catalog.EpicCount > 0;
-            } else data["gamePathUnavailable"] = true;
+                game |= catalog.Games.Count > 0;
+                excluded = catalog.Games.Exists(g => Array.IndexOf(options.disabledGames, g.Id) >= 0);
+            } else if (!game) data["gamePathUnavailable"] = true;
         }
-        data["game"] = game;
+        data["excluded"] = excluded;
+        data["game"] = game && !excluded;
         data["broadcast"] = Array.IndexOf(options.broadcastApps, name) >= 0;
         data["meeting"] = Array.IndexOf(options.meetingApps, name) >= 0;
         Rect r;
@@ -191,6 +195,7 @@ internal static class Probe {
     }
 
     public class Options {
+        public string[] excludedProcesses = new string[0], disabledGames = new string[0];
         public string[] games, broadcastApps, meetingApps;
         public string mode;
         public bool pressure, autoGames, inventory;

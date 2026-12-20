@@ -2,11 +2,17 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
-// Read launcher metadata only. Never enumerate game binaries or retain install paths.
+// Only the desktop UI needs display metadata. The probe returns booleans.
 internal sealed class GameCatalog {
+    public sealed class Game {
+        public string Id, Store, Name, Folder, Launch, Cache;
+    }
+    public readonly List<Game> Games = new List<Game>();
     readonly HashSet<string> steam = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> epic = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public int SteamCount { get { return steam.Count; } }
@@ -40,10 +46,19 @@ internal sealed class GameCatalog {
         catch (System.Security.SecurityException) {}
     }
 
-    static void Add(HashSet<string> set, string dir, string candidate) {
+    void Add(HashSet<string> set, string dir, string candidate, string name, string launch, string cache) {
         var root = Local(dir);
-        if (root != null && (candidate == null || candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                && Directory.Exists(root)) set.Add(root);
+        if (root == null || (candidate != null && !candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                || !Directory.Exists(root) || !set.Add(root)) return;
+        string store = set == steam ? "steam" : "epic";
+        string key;
+        using (var sha = SHA256.Create()) {
+            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(root.ToUpperInvariant()));
+            key = BitConverter.ToString(bytes,0,16).Replace("-","").ToLowerInvariant();
+        }
+        Games.Add(new Game { Id = store + ":" + key, Folder = root, Store = store,
+            Name = String.IsNullOrWhiteSpace(name) ? new DirectoryInfo(root).Name : name,
+            Launch = launch, Cache = cache });
     }
 
     public void Steam(string install, string candidate) {
@@ -66,7 +81,10 @@ internal sealed class GameCatalog {
                 string dir = Regex.Match(text, @"""installdir""\s+""([^""]+)""", RegexOptions.IgnoreCase).Groups[1].Value;
                 if (dir == "" || dir == "." || dir == ".." || dir.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                     dir.Equals("Steamworks Shared", StringComparison.OrdinalIgnoreCase)) return;
-                Add(steam, Path.Combine(common, dir), candidate);
+                string app = Regex.Match(Path.GetFileName(file), @"^appmanifest_(\d+)\.acf$", RegexOptions.IgnoreCase).Groups[1].Value;
+                string name = Regex.Match(text, @"""name""\s+""([^""]+)""", RegexOptions.IgnoreCase).Groups[1].Value;
+                Add(steam, Path.Combine(common, dir), candidate, name, null,
+                    app.Length == 0 ? null : Path.Combine(root,"appcache","librarycache",app));
             });
         }
     }
@@ -78,14 +96,14 @@ internal sealed class GameCatalog {
             var item = json.Deserialize<EpicItem>(Read(file));
             if (item != null && !item.bIsIncompleteInstall &&
                 !String.IsNullOrEmpty(item.LaunchExecutable) && !Engine(item.AppName))
-                Add(epic,item.InstallLocation,candidate);
+                Add(epic,item.InstallLocation,candidate,item.DisplayName,item.LaunchExecutable,null);
         });
         TryRead(delegate {
             var list = json.Deserialize<EpicList>(Read(Path.Combine(data,"Epic","UnrealEngineLauncher","LauncherInstalled.dat")));
             if (list == null || list.InstallationList == null) return;
             foreach (var item in list.InstallationList)
                 if (item != null && !Engine(item.AppName) && !item.bIsIncompleteInstall)
-                    Add(epic,item.InstallLocation,candidate);
+                    Add(epic,item.InstallLocation,candidate,item.DisplayName,item.LaunchExecutable,null);
         });
     }
 
@@ -93,7 +111,7 @@ internal sealed class GameCatalog {
         return name != null && Regex.IsMatch(name, @"^(UE_|UnrealEngine|EpicGamesLauncher)", RegexOptions.IgnoreCase);
     }
     public class EpicItem {
-        public string InstallLocation, LaunchExecutable, AppName;
+        public string InstallLocation, LaunchExecutable, AppName, DisplayName;
         public bool bIsIncompleteInstall;
     }
     public class EpicList { public EpicItem[] InstallationList; }

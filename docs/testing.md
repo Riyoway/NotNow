@@ -14,7 +14,8 @@ The Node tests need no package downloads. The skills CLI discovery check may fet
 
 | Check | Result |
 | --- | --- |
-| Windows automated suite | 24 passed, zero skipped after adding game modes |
+| Windows automated suite | 34 passed, zero skipped after adding desktop controls |
+| Desktop UI | Offscreen WPF rendering of three views in four languages, switch clicks, filtered bulk selection, process rules and approval checks in isolated profiles |
 | WSL automated suite | Earlier baseline before game modes. 18 passed, two Windows-specific checks skipped |
 | Game modes | Windows catalog tests use synthetic Steam and Epic metadata, secondary libraries, malformed data and path boundaries. A live Steam installation was detected. Pointer and focus combinations were tested with synthetic signals |
 | Windows helper | .NET Framework compilation, live input and shell readings, media and capture-session flags, CPU and GPU values observed. Identity-free value types checked. Tampered binary refused |
@@ -26,6 +27,12 @@ The Node tests need no package downloads. The skills CLI discovery check may fet
 | Real local clients | Codex CLI 0.162.1 and Claude Code 2.1.337 each reached a local denial, recorded the operation and issued one matching retry following explicit approval |
 
 The gaming, fullscreen transition, input, cooldown, pressure, missing-signal and timing cases use deterministic samples. The native probe was exercised on the real machine separately. There was no live game, anti-cheat, active broadcast or meeting test. No FPS, power, driver coverage, notification suppression or detection-accuracy claim follows from these results. Gemini CLI, Copilot CLI and Cursor were tested at the protocol boundary only. Skill discovery in every third-party client remains unverified.
+
+## Windows tray measurements
+
+An isolated Windows desktop test started the tray, opened the panel through the single-instance command and closed both. The tray used 35.2 MiB working set and 24.3 MiB private bytes over four consecutive 4-second intervals after warm-up. Reported CPU time increased by 0 ms in those intervals. Startup consumed CPU time. A separate sample included worker startup and reached 719 ms of CPU time over four seconds. The visible panel used approximately 125 MiB of working set in this test. Measurements depend on the local shell, runtime, display and library. The test used the window command rather than a physical click in Explorer.
+
+Local Steam metadata supplied names and artwork for five installations. Epic catalog tests used synthetic manifests and the icon extraction check used a Windows executable. Validation with an installed Epic game remains outstanding.
 
 ## Real-client fixture
 

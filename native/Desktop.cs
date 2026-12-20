@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using Forms = System.Windows.Forms;
+
+internal static class Resources {
+    public static Stream Open(string name) {
+        return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+    }
+    public static string Read(string name) {
+        using (var reader = new StreamReader(Open(name))) return reader.ReadToEnd();
+    }
+}
+
+internal sealed class Labels {
+    static readonly string[] codes = {"en","ja","ko","zh-CN"};
+    static readonly Dictionary<string,string[]> words =
+        new JavaScriptSerializer().Deserialize<Dictionary<string,string[]>>(Resources.Read("Languages.json"));
+    public int Index { get; private set; }
+    public string Code { get { return codes[Index]; } }
+    public Labels(string language) {
+        if (String.IsNullOrEmpty(language) || language == "auto") {
+            language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            if (language == "zh") language = "zh-CN";
+        }
+        Index = Math.Max(0,Array.IndexOf(codes,language));
+    }
+    public string this[string key] {
+        get { return words.ContainsKey(key) ? words[key][Index] : key; }
+    }
+    public static Labels Current() {
+        string language = null;
+        try {
+            var config = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText("config.json"));
+            if (config.ContainsKey("uiLanguage")) language = config["uiLanguage"] as string;
+        } catch (Exception) { /* The panel reports invalid configuration. */ }
+        return new Labels(language);
+    }
+}
+
+internal class Entry {
+    public string id, agent, intent, kind, status, source;
+    public string[] reasons;
+    public long createdAt;
+}
+internal class Model {
+    public bool enabled, autoGames;
+    public string mode, language, error;
+    public string[] games, excluded, disabled;
+    public Entry[] recent;
+}
+
+internal static class Bridge {
+    public static Model Send(object edit) {
+        var json = new JavaScriptSerializer { MaxJsonLength = 8388608 };
+        var start = new ProcessStartInfo {
+            FileName = Environment.GetEnvironmentVariable("NOTNOW_NODE"),
+            Arguments = "\"" + Environment.GetEnvironmentVariable("NOTNOW_BRIDGE") + "\"",
+            CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true,
+            RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8
+        };
+        using (var child = Process.Start(start)) {
+            var output = child.StandardOutput.ReadToEndAsync();
+            child.BeginErrorReadLine();
+            byte[] bytes = Encoding.UTF8.GetBytes(json.Serialize(edit));
+            child.StandardInput.BaseStream.Write(bytes,0,bytes.Length);
+            child.StandardInput.Close();
+            if (!child.WaitForExit(12000)) {
+                child.Kill();
+                throw new TimeoutException();
+            }
+            if (child.ExitCode != 0) throw new IOException();
+            return json.Deserialize<Model>(output.Result);
+        }
+    }
+}
+
+internal static class Desktop {
+    [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32")] static extern bool DestroyIcon(IntPtr value);
+    static readonly string prefix = @"Local\NotNow." + Path.GetFullPath(Environment.CurrentDirectory)
+        .ToUpperInvariant().Replace('\\','_').Replace(':','_') + ".";
+    static bool Signal(string name) {
+        EventWaitHandle e;
+        if (!EventWaitHandle.TryOpenExisting(prefix + name, out e)) return false;
+        using (e) return e.Set();
+    }
+    static EventWaitHandle Listen(string name, Action handler) {
+        var e = new EventWaitHandle(false,EventResetMode.AutoReset,prefix + name);
+        ThreadPool.RegisterWaitForSingleObject(e,delegate { handler(); },null,Timeout.Infinite,false);
+        return e;
+    }
+    public static Icon Logo() {
+        using (var stream = Resources.Open("notnow.gif"))
+        using (var image = new Bitmap(stream))
+        using (var small = new Bitmap(image,64,64)) {
+            var h = small.GetHicon();
+            try { return (Icon)Icon.FromHandle(h).Clone(); }
+            finally { DestroyIcon(h); }
+        }
+    }
+
+    static void OpenPanel() {
+        if (Signal("raise")) return;
+        Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,"panel") {
+            WorkingDirectory = Environment.CurrentDirectory, UseShellExecute = false
+        });
+    }
+    static void Tray(bool show) {
+        using (var dispatcher = new Forms.Control())
+        using (var icon = Logo())
+        using (var tray = new Forms.NotifyIcon { Icon=icon, Text="NotNow" })
+        using (var menu = new Forms.ContextMenuStrip()) {
+            dispatcher.CreateControl();
+            var open = menu.Items.Add("NotNow",null,delegate { OpenPanel(); });
+            var exit = menu.Items.Add("Exit",null,delegate { Forms.Application.ExitThread(); });
+            menu.Opening += delegate {
+                var labels = Labels.Current();
+                open.Text = labels["open"];
+                exit.Text = labels["exit"];
+            };
+            tray.ContextMenuStrip = menu;
+            tray.MouseClick += delegate(object sender, Forms.MouseEventArgs ev) {
+                if (ev.Button == Forms.MouseButtons.Left) OpenPanel();
+            };
+            using (Listen("open",delegate { dispatcher.BeginInvoke((Action)OpenPanel); }))
+            using (Listen("quit",delegate { dispatcher.BeginInvoke((Action)Forms.Application.ExitThread); })) {
+                tray.Visible = true;
+                if (show) OpenPanel();
+                Forms.Application.Run();
+                tray.Visible = false;
+                Signal("close");
+            }
+        }
+    }
+    static void Window() {
+        var app = new System.Windows.Application();
+        var panel = new Panel();
+        using (Listen("raise",delegate { app.Dispatcher.BeginInvoke((Action)panel.Raise); }))
+        using (Listen("close",delegate { app.Dispatcher.BeginInvoke((Action)panel.Close); })) {
+            app.Run(panel);
+        }
+    }
+    [STAThread]
+    public static void Main(string[] args) {
+        try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
+        string action = args.Length == 0 ? "tray" : args[0];
+        if (action == "stop") { Signal("quit"); Signal("close"); return; }
+        bool panel = action == "panel";
+        bool first;
+        using (var instance = new Mutex(true,prefix + (panel ? "window" : "tray"),out first)) {
+            if (first) {
+                if (panel) Window();
+                else Tray(action == "gui");
+            } else if (panel || action == "gui") {
+                for (int i=0;i<40 && !Signal(panel ? "raise" : "open");i++) Thread.Sleep(25);
+            }
+        }
+    }
+}

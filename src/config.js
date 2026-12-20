@@ -14,6 +14,7 @@ export const suggestions = {
 export const kinds = Object.keys(suggestions)
 export const defaults = {
   mode: 'all', autoGames: true,
+  uiLanguage: 'auto', disabledGames: [], excludedProcesses: [],
   recentSeconds: 15, idleSeconds: 120, cooldownSeconds: 30,
   cpuThreshold: 85, gpuThreshold: 85, releaseMargin: 10,
   reminderMinutes: 60, approvalMinutes: 30, afterMaxHours: 24,
@@ -33,6 +34,7 @@ export function config(input = readJson(file('config.json'), {})) {
   const settings = { ...defaults, ...input }
   requireValid(['all','game','fullscreen','game-or-fullscreen','game-pointer'].includes(settings.mode), 'mode')
   requireValid(typeof settings.autoGames === 'boolean', 'autoGames')
+  requireValid(['auto','en','ja','ko','zh-CN'].includes(settings.uiLanguage), 'uiLanguage')
   for (const [key, value] of Object.entries(defaults)) {
     const current = settings[key]
     if (typeof value === 'number') {
@@ -41,7 +43,9 @@ export function config(input = readJson(file('config.json'), {})) {
     } else if (Array.isArray(value)) {
       requireValid(Array.isArray(current) && current.every(s => typeof s === 'string' && s.length > 0 &&
         s.length <= 200 && (key !== 'ignoreSignals' || signals.includes(s))), key)
-      if (key !== 'ignoreSignals') settings[key] = current.map(s => s.toLowerCase().replace(/\.exe$/, ''))
+      if (key === 'disabledGames') {
+        requireValid(current.every(id => /^(steam|epic):[a-f0-9]{32}$/.test(id)), key)
+      } else if (key !== 'ignoreSignals') settings[key] = current.map(s => s.toLowerCase().replace(/\.exe$/, ''))
     }
   }
   requireValid(settings.approvalMinutes > 0, 'approvalMinutes')

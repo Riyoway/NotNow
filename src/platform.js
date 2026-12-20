@@ -52,9 +52,10 @@ export function setup() {
 export function sample(settings, pressure = false, inventory = false) {
   const status = probeStatus()
   if (status !== 'ready') return { unavailable: status }
-  const { games, meetingApps, broadcastApps, mode, autoGames } = settings
+  const { games, meetingApps, broadcastApps, mode, autoGames, excludedProcesses, disabledGames } = settings
   const r = spawnSync(exe, [], { ...options, cwd: home, timeout: 2500,
-    input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory }) })
+    input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory,
+      excludedProcesses, disabledGames }) })
   if (r.status !== 0) return { unavailable: r.error?.code || 'probe failed' }
   try {
     const raw = JSON.parse(r.stdout)

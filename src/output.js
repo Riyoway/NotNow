@@ -114,6 +114,9 @@ export function summaryLines(command, r, { color=false, columns=80 } = {}) {
   }
 
   switch (command) {
+    case 'gui': case 'tray':
+      return [cyan('NotNow') + '  ' + ({gui:'Opening Windows controls', tray:'Starting the tray icon',
+        stop:'Closing the tray icon and settings window'})[r.action]]
     case 'help': case '-h': case '--help':
       return r.split('\n').map((line,i) => i === 0 ? brand(' NotNow ') + '  ' + bold(line.replace(/^NotNow\s+\|\s+/,'')) :
         clean(line).replace(/^  notnow (\S+)/,(_,name) => '  ' + dim('notnow') + ' ' + cyan(name)))

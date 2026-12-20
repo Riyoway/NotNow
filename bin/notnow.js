@@ -12,7 +12,7 @@ if (command === 'hook' && args[2]) {
 try {
   const result = command === 'hook'
     ? await (await import('../src/hooks.js')).runHook(args[0], args[1])
-    : (await import('../src/cli.js')).run(command, args)
+    : await (await import('../src/cli.js')).run(command, args)
   const text = json || command === 'hook'
     ? (typeof result === 'string' ? result : JSON.stringify(result, null, command === 'hook' ? 0 : 2))
     : output.summaryLines(command, result, {

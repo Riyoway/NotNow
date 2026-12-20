@@ -3,6 +3,9 @@ import { signals } from './config.js'
 // Keep only release deadlines. Never persist a sample or the active application.
 export function activity(state, raw, cfg, now, pressure = false) {
   const ignored = new Set(cfg.ignoreSignals)
+  if (raw.excluded) {
+    for (const key of ['game', 'fullscreen', 'meeting', 'broadcast', 'busy', 'presentation']) ignored.add(key)
+  }
   const mode = cfg.mode
   const pointer = mode === 'game-pointer'
   const full = mode === 'fullscreen' || mode === 'game-or-fullscreen'

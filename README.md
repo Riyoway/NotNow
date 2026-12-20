@@ -40,6 +40,17 @@ notnow doctor
 * For a safe smoke test, turn on `notnow dnd on --for 5m` and ask the agent to run only the harmless shell command `echo notnow-test --headed`. The flag triggers the visible-browser recognizer. Check `notnow pending` for its ID, use `notnow cancel ID`, then `notnow dnd off`. Never use an actual disruptive command to test a new integration.
 * Without a global npm installation, substitute `node <absolute-path-to-bin/notnow.js>` for `notnow`. The skill expects the executable on PATH. Do not use an unverified registry package named `notnow`.
 
+### Windows tray and settings
+
+Run `notnow gui` to open settings and add the NotNow icon beside the Windows clock. For the icon alone, run `notnow tray`. Windows may put the icon in the hidden icons menu. Left-click to open settings. Closing the window releases the interface and leaves the tray icon available for this session. Right-click to quit or run `notnow tray stop` before updating or uninstalling. Protection works independently of the tray.
+
+* The sidebar controls protection, detection mode and language. Settings are saved locally. The interface supports English, Japanese, Korean and Simplified Chinese.
+* **Games** lists local Steam and Epic installations. Toggle individual titles or select and clear all matches in the current search. Missing icons fall back to an initial.
+* **Processes** accepts a process name or an .exe file. A rule applies to every executable with that base name. Exclusions and disabled titles suppress foreground triggers. Manual DND, media, microphone, recent input and load rules still apply where enabled.
+* **Recent activity** shows the latest 50 deferred operations. You can hold an item or approve one fresh retry after protection clears. Use Refresh to reload external changes.
+
+The first launch builds the desktop helper locally. The Windows tray waits for clicks. Activity checks run on demand.
+
 ### Hosts
 
 | Client | Tool gate | Review in conversation |

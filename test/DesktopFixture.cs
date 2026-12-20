@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.Threading;
+using System.Windows.Controls.Primitives;
+
+class DesktopFixture {
+    static T Find<T>(DependencyObject control) where T : DependencyObject {
+        if(control is T) return (T)control;
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(control);i++) {
+            var result=Find<T>(VisualTreeHelper.GetChild(control,i));
+            if(result!=null) return result;
+        }
+        return null;
+    }
+    static void Click(Grid root, ButtonBase button) {
+        if (button==null) throw new Exception("Missing control");
+        button.GetType().GetMethod("OnClick",System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance).Invoke(button,null);
+        var frame=new DispatcherFrame();
+        var tick=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(20)};
+        int remaining=400;
+        tick.Tick += delegate { if(root.IsEnabled || --remaining==0) frame.Continue=false; };
+        tick.Start();
+        Dispatcher.PushFrame(frame);
+        tick.Stop();
+        if(!root.IsEnabled) throw new TimeoutException();
+        root.UpdateLayout();
+    }
+    [STAThread]
+    static int Main() {
+        try {
+            var app=new Application();
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            var data=Bridge.Send(new {action="read"});
+            if (data==null || data.error!=null) throw new Exception("Desktop bridge failed");
+            using (var icon=Desktop.Logo()) {
+                if (icon.Width<16) throw new Exception("Tray icon unavailable");
+            }
+            var games=new List<GameRow>();
+            foreach (var name in new[]{"Afterlight","Cloud Atlas","Highland Drift","Orbital","Signal Valley","The Last Voyage","Westbound"}) {
+                var entry=new GameCatalog.Game {Name=name,Store=games.Count%3==0?"epic":"steam",Id="steam:"+games.Count.ToString("x32")};
+                games.Add(new GameRow(entry));
+            }
+            data.disabled=new[]{games[1].Id,games[4].Id};
+            data.games=new[]{"skyfall","puzzle"};
+            data.excluded=new[]{"studio"};
+            data.recent=new[]{new Entry { id="000000000001",kind="browser",status="pending",agent="Codex",
+                createdAt=1780000000000,source="hook",intent="Run visible Playwright automation",reasons=new[]{"game","fullscreen"}},
+                new Entry {id="000000000002",kind="focus",status="held",agent="Claude Code",
+                createdAt=1780000000000,source="hook",intent="focus via Shell",reasons=new[]{"recent"}}};
+            var window=new Panel(false);
+            var root=(Grid)window.Content;
+            foreach (var language in new[]{"en","ja","ko","zh-CN"}) {
+                data.language=language;
+                foreach (var page in new[]{"games","processes","history"}) {
+                    window.Bind(data,games,page);
+                    int width=language=="ko"?760:880;
+                    int height=language=="ko"?500:615;
+                    root.Measure(new Size(width,height));
+                    root.Arrange(new Rect(0,0,width,height));
+                    root.UpdateLayout();
+                    var output=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+                    output.Render(root);
+                    var encoder=new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(output));
+                    using(var stream=File.Create(language+"-"+page+".png")) encoder.Save(stream);
+                    if(((ListBox)root.FindName("Rows")).Items.Count==0) throw new Exception(page+" failed");
+                }
+            }
+            var read=new {action="read"};
+            window.Bind(Bridge.Send(read),games,"games");
+            root.UpdateLayout();
+            Click(root,(CheckBox)root.FindName("Power"));
+            if(Bridge.Send(read).enabled) throw new Exception("Power switch failed");
+            Click(root,(CheckBox)root.FindName("Power"));
+            var rows=(ListBox)root.FindName("Rows");
+            Click(root,Find<CheckBox>(rows));
+            if(Bridge.Send(read).disabled.Length!=1) throw new Exception("Game switch failed");
+            var toolbar=(StackPanel)root.FindName("Tools");
+            Click(root,Find<Button>(toolbar));
+            if(Bridge.Send(read).disabled.Length!=0) throw new Exception("Select all failed");
+            Find<TextBox>(toolbar).Text="Highland";
+            Click(root,Find<Button>(toolbar));
+            if(Bridge.Send(read).disabled.Single()!=games[2].Id) throw new Exception("Search scope failed");
+            Click(root,(Button)root.FindName("Processes"));
+            Find<TextBox>(toolbar).Text="Sample.exe";
+            Click(root,Find<Button>(toolbar.Children[1]));
+            if(Bridge.Send(read).excluded.Single()!="sample") throw new Exception("Process exclusion failed");
+            return 0;
+        } catch(Exception e) {
+            File.WriteAllText("ui-error.txt",e.ToString());
+            return 1;
+        }
+    }
+}
