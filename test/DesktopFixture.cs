@@ -19,19 +19,25 @@ class DesktopFixture {
         }
         return null;
     }
-    static void Click(Grid root, ButtonBase button) {
+    static void Press(ButtonBase button) {
         if (button==null) throw new Exception("Missing control");
         button.GetType().GetMethod("OnClick",System.Reflection.BindingFlags.NonPublic |
             System.Reflection.BindingFlags.Instance).Invoke(button,null);
+    }
+    static void WaitForIdle(Panel window,Grid root) {
         var frame=new DispatcherFrame();
         var tick=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(20)};
         int remaining=400;
-        tick.Tick += delegate { if(root.IsEnabled || --remaining==0) frame.Continue=false; };
+        tick.Tick += delegate { if(!window.IsWorking || --remaining==0) frame.Continue=false; };
         tick.Start();
         Dispatcher.PushFrame(frame);
         tick.Stop();
-        if(!root.IsEnabled) throw new TimeoutException();
+        if(window.IsWorking || !root.IsEnabled) throw new TimeoutException();
         root.UpdateLayout();
+    }
+    static void Click(Panel window,Grid root,ButtonBase button) {
+        Press(button);
+        WaitForIdle(window,root);
     }
     [STAThread]
     static int Main() {
@@ -62,7 +68,7 @@ class DesktopFixture {
             var window=new Panel(false);
             var root=(Grid)window.Content;
             window.Bind(data,games,"games");
-            Click(root,(Button)root.FindName("Updates"));
+            Click(window,root,(Button)root.FindName("Updates"));
             foreach (var language in new[]{"en","ja","ko","zh-CN"}) {
                 data.language=language;
                 foreach (var page in new[]{"games","processes","history","updates"}) {
@@ -83,23 +89,47 @@ class DesktopFixture {
             var read=new {action="read"};
             window.Bind(Bridge.Send(read),games,"games");
             root.UpdateLayout();
-            Click(root,(CheckBox)root.FindName("Power"));
-            if(Bridge.Send(read).enabled) throw new Exception("Power switch failed");
-            Click(root,(CheckBox)root.FindName("Power"));
+            foreach (string menu in new[]{"Mode","Language"}) {
+                var owner=(Button)root.FindName(menu);
+                Press(owner);
+                if (!window.IsChooserOpen) throw new Exception(menu+" did not open");
+                Press(owner);
+                if (window.IsChooserOpen) throw new Exception(menu+" did not close");
+            }
             var rows=(ListBox)root.FindName("Rows");
-            Click(root,Find<CheckBox>(rows));
-            if(Bridge.Send(read).disabled.Length!=1) throw new Exception("Game switch failed");
             var toolbar=(StackPanel)root.FindName("Tools");
-            Click(root,Find<Button>(toolbar));
+            var search=Find<TextBox>(toolbar);
+            var list=rows.ItemsSource;
+            Click(window,root,(CheckBox)root.FindName("Power"));
+            if(Bridge.Send(read).enabled) throw new Exception("Power switch failed");
+            Click(window,root,(CheckBox)root.FindName("Power"));
+            var gameSwitch=Find<CheckBox>(rows);
+            Press(gameSwitch);
+            Press(gameSwitch);
+            WaitForIdle(window,root);
+            if(Bridge.Send(read).disabled.Length!=0) throw new Exception("Rapid switches saved out of order");
+            Click(window,root,gameSwitch);
+            if(Bridge.Send(read).disabled.Length!=1) throw new Exception("Game switch failed");
+            if (!Object.ReferenceEquals(rows.ItemsSource,list) || !Object.ReferenceEquals(search,Find<TextBox>(toolbar))
+                || !Object.ReferenceEquals(gameSwitch,Find<CheckBox>(rows)))
+                throw new Exception("Save recreated the game view");
+            Click(window,root,Find<Button>(toolbar));
             if(Bridge.Send(read).disabled.Length!=0) throw new Exception("Select all failed");
             Find<TextBox>(toolbar).Text="Highland";
-            Click(root,Find<Button>(toolbar));
+            Click(window,root,Find<Button>(toolbar));
             if(Bridge.Send(read).disabled.Single()!=games[2].Id) throw new Exception("Search scope failed");
-            Click(root,(Button)root.FindName("Processes"));
-            Find<TextBox>(toolbar).Text="Sample.exe";
-            Click(root,Find<Button>(toolbar.Children[1]));
+            Click(window,root,(Button)root.FindName("Processes"));
+            var input=Find<TextBox>(toolbar);
+            input.Text="Sample.exe";
+            Click(window,root,Find<Button>(toolbar.Children[1]));
             if(Bridge.Send(read).excluded.Single()!="sample") throw new Exception("Process exclusion failed");
-            Click(root,(Button)root.FindName("Updates"));
+            var originalRow=rows.Items[0];
+            input.Text="NewGame.exe";
+            Click(window,root,Find<Button>(toolbar.Children[1]));
+            if (!Object.ReferenceEquals(Find<TextBox>(toolbar),input) || input.Text!="NewGame.exe" ||
+                !rows.Items.Contains(originalRow))
+                throw new Exception("Save recreated unchanged process controls");
+            Click(window,root,(Button)root.FindName("Updates"));
             if(rows.Items.Count!=2) throw new Exception("Update controls unavailable");
             return 0;
         } catch(Exception e) {

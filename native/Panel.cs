@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -41,7 +42,11 @@ internal sealed class GameRow : INotifyPropertyChanged {
     }
     public bool Active {
         get { return active; }
-        set { active=value; Notify("Active"); }
+        set {
+            if (active==value) return;
+            active=value;
+            Notify("Active");
+        }
     }
     void Notify(string key) {
         if (PropertyChanged != null) PropertyChanged(this,new PropertyChangedEventArgs(key));
@@ -65,6 +70,14 @@ internal sealed class Panel : Window {
     readonly ListBox rows;
     readonly StackPanel tools;
     readonly CheckBox power;
+    readonly SemaphoreSlim operation=new SemaphoreSlim(1);
+    readonly Popup chooser=new Popup {StaysOpen=true,AllowsTransparency=true};
+    readonly List<Button> choices=new List<Button>();
+    Button chooserOwner;
+    int pendingChanges;
+    string changeError;
+    bool saveRequested;
+    CheckBox automatic;
     Model model;
     Labels text = Labels.Current();
     List<GameRow> library;
@@ -73,11 +86,15 @@ internal sealed class Panel : Window {
     Button select;
     TextBlock count;
     string query="", page="games";
-    bool busy, closed, scanning;
+    bool updating, closed, scanning;
     int scanVersion;
     UpdateResult updateInfo, skillUpdate;
     string updateMessage;
     bool updateError;
+    Button appUpdateButton, skillUpdateButton;
+    TextBlock appUpdateDetail, skillUpdateDetail, updateSummary;
+    internal bool IsWorking { get { return pendingChanges!=0 || updating; } }
+    internal bool IsChooserOpen { get { return chooserOwner!=null; } }
 
     T Get<T>(string name) where T:FrameworkElement { return (T)root.FindName(name); }
     static SolidColorBrush Brush(string hex) {
@@ -126,14 +143,76 @@ internal sealed class Panel : Window {
         NameControl(button,name);
     }
     void Choose(Button button,string[] keys,string[] names,string current,string action) {
-        var menu=new ContextMenu {Placement=PlacementMode.Bottom,PlacementTarget=button,MinWidth=192,FontSize=14};
+        bool same=chooserOwner==button;
+        CloseChooser(false);
+        if (same) return;
+        chooserOwner=button;
+        button.BorderBrush=Brush("#A6675E");
+        chooser.PlacementTarget=button;
+        chooser.Placement=button.Name=="Language"?PlacementMode.Top:PlacementMode.Bottom;
+        var menu=new StackPanel {Background=Brush("#FFFDFB")};
+        var popupCard=new Border {
+            Child=menu,Background=menu.Background,CornerRadius=new CornerRadius(12),
+            BorderThickness=new Thickness(1),BorderBrush=Brush("#E7DDD7"),
+            Margin=new Thickness(0,6,6,6),Padding=new Thickness(6),
+            MinWidth=214
+        };
+        int active=Array.IndexOf(keys,current);
         for (int i=0;i<keys.Length;i++) {
             string key=keys[i];
-            var option=new MenuItem {Header=names[i],IsChecked=key==current,MinHeight=34};
-            option.Click += delegate { Change(new {action=action,value=key}); };
-            menu.Items.Add(option);
+            var choice=new DockPanel();
+            if (i==active) AddDocked(choice,Glyph(0xE73E,Accent),Dock.Right);
+            choice.Children.Add(Label(names[i]));
+            var option=new Button {
+                Style=(Style)root.Resources["Choice"],Content=choice,
+                Background=Brush(i==active?"#F9EAE5":"Transparent")
+            };
+            NameControl(option,names[i]);
+            AutomationProperties.SetItemStatus(option,i==active?text["currentChoice"]:"");
+            option.Click += delegate {
+                CloseChooser(true);
+                if (key!=current) Change(new {action=action,value=key});
+            };
+            menu.Children.Add(option);
+            choices.Add(option);
         }
-        menu.IsOpen=true;
+        popupCard.PreviewKeyDown+=ChooserKeys;
+        chooser.Child=popupCard;
+        chooser.IsOpen=true;
+        Motion.Reveal(popupCard,160,button.Name=="Language"?3:-3);
+        var focus=choices[Math.Max(0,active)];
+        Dispatcher.BeginInvoke(new Action(()=> { if(chooserOwner==button) focus.Focus(); }),
+            System.Windows.Threading.DispatcherPriority.Input);
+    }
+    void CloseChooser(bool focus) {
+        var trigger=chooserOwner;
+        if (trigger==null) return;
+        chooserOwner=null;
+        chooser.IsOpen=false;
+        chooser.Child=null;
+        chooser.PlacementTarget=null;
+        choices.Clear();
+        trigger.ClearValue(Control.BorderBrushProperty);
+        if (focus) trigger.Focus();
+    }
+    void ChooserKeys(object sender,KeyEventArgs e) {
+        if (!IsChooserOpen) return;
+        if (e.Key==Key.Escape || e.Key==Key.Tab) {
+            var trigger=chooserOwner;
+            CloseChooser(true);
+            if (e.Key==Key.Tab) trigger.MoveFocus(new TraversalRequest(
+                Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)?FocusNavigationDirection.Previous:FocusNavigationDirection.Next));
+            e.Handled=true;
+            return;
+        }
+        int index=choices.FindIndex(choice=>choice.IsKeyboardFocusWithin);
+        if (e.Key==Key.Down) index=(index+1)%choices.Count;
+        else if (e.Key==Key.Up) index=index<1?choices.Count-1:index-1;
+        else if (e.Key==Key.Home) index=0;
+        else if (e.Key==Key.End) index=choices.Count-1;
+        else return;
+        choices[index].Focus();
+        e.Handled=true;
     }
 
     public Panel(bool start=true,string initialPage="games") {
@@ -156,7 +235,10 @@ internal sealed class Panel : Window {
         tools=Get<StackPanel>("Tools");
         rows=Get<ListBox>("Rows");
         power=Get<CheckBox>("Power");
-        power.Click += delegate { Change(new {action="enable",value=power.IsChecked==true}); };
+        power.Click += delegate {
+            Motion.Switch(power);
+            Change(new {action="enable",value=power.IsChecked==true});
+        };
         Get<Button>("Language").Click += delegate(object sender,RoutedEventArgs e) {
             Choose((Button)sender,languages,languageNames,text.Code,"uiLanguage");
         };
@@ -169,12 +251,21 @@ internal sealed class Panel : Window {
                 if (key==page) return;
                 ShowPage(key);
                 if (key=="history") Change(new {action="read"},false);
-                if (key=="updates" && updateInfo==null) RunUpdate("updates");
+                if (key=="updates" && updateInfo==null && !updating) RunUpdate("updates");
             };
         }
         Get<Button>("Refresh").Click += delegate { Refresh(); };
         rows.AddHandler(ButtonBase.ClickEvent,new RoutedEventHandler(RowClick));
-        Closed += delegate {closed=true; scanVersion++;};
+        PreviewMouseDown += delegate(object sender,MouseButtonEventArgs e) {
+            var target=e.OriginalSource as Visual;
+            if (chooserOwner!=null && target!=chooserOwner &&
+                (target==null || !chooserOwner.IsAncestorOf(target))) CloseChooser(false);
+        };
+        PreviewKeyDown += ChooserKeys;
+        Deactivated += delegate { CloseChooser(false); };
+        LocationChanged += delegate { CloseChooser(false); };
+        SizeChanged += delegate { CloseChooser(false); };
+        Closed += delegate {CloseChooser(false); closed=true; scanVersion++;};
         root.IsEnabled=false;
         Get<TextBlock>("Empty").Text=text["loading"];
         if (start) Loaded += delegate { Refresh(); };
@@ -182,89 +273,155 @@ internal sealed class Panel : Window {
     public void Raise() {
         if (WindowState==WindowState.Minimized) WindowState=WindowState.Normal;
         Activate();
-        if (!busy) Refresh();
+        if (!IsWorking) Refresh();
     }
     Button Nav(string p) { return Get<Button>(Char.ToUpperInvariant(p[0])+p.Substring(1)); }
     void RowClick(object sender,RoutedEventArgs e) {
         var box=e.OriginalSource as CheckBox;
-        if (box!=null && box.Tag is string)
-            Change(new {action="games",value=box.IsChecked==true,ids=new[]{(string)box.Tag}});
+        var game=box==null?null:box.DataContext as GameRow;
+        if (game==null) return;
+        Motion.Switch(box);
+        game.Active=box.IsChecked==true;
+        UpdateGameCount();
+        Change(new {action="games",value=game.Active,ids=new[]{game.Id}});
     }
     void Message(string key,bool error=false) {
         var message=Get<TextBlock>("Message");
         message.Text=text[key];
         message.Foreground=Brush(error ? Accent : Muted);
     }
+    void Feedback(string key,bool error=false) {
+        var label=Get<TextBlock>("Feedback");
+        var value=text[key];
+        if (label.Text==value) return;
+        label.Text=value;
+        label.Foreground=Brush(error ? Accent : "#34644D");
+        if (value.Length>0) Motion.Reveal(label,140);
+    }
+    async void IndicateSave() {
+        await Task.Delay(140);
+        if (!closed && pendingChanges>0 && saveRequested) Feedback("saving");
+    }
     void Refresh() {
-        if (busy) return;
         if (page=="updates" && model!=null) { RunUpdate("updates"); return; }
-        if (page=="games") { library=null; scanning=false; scanVersion++; }
+        if (page=="games" && model!=null && !scanning) Scan();
         Change(new {action="read"},false);
     }
     async void Change(object request,bool saving=true) {
-        if (busy || closed) return;
-        busy=true;
-        root.IsEnabled=false;
-        Message(saving ? "saving" : "loading");
-        string failure=null;
-        try {
-            var next=await Task.Run(()=>Bridge.Send(request));
-            if (next.error!=null) failure=next.error;
-            else model=next;
-        } catch (Exception) { failure="failed"; }
         if (closed) return;
-        busy=false;
-        root.IsEnabled=true;
-        if (model!=null) {
-            var viewer=FindScroll(rows);
-            double offset=viewer==null?0:viewer.VerticalOffset;
-            Bind(model,library,page);
-            if (viewer!=null) viewer.ScrollToVerticalOffset(offset);
-            if (saving && failure==null && model.enabled && (page!="games" || model.autoGames)) Message("saved");
-        } else {
+        if (pendingChanges++==0) {
+            changeError=null;
+            saveRequested=false;
+        }
+        if (saving && !saveRequested) {
+            saveRequested=true;
+            Feedback("");
+            IndicateSave();
+        }
+        await operation.WaitAsync();
+        try {
+            if (closed) return;
+            var next=await Task.Run(()=>Bridge.Send(request));
+            if (next.error!=null) changeError=next.error;
+            else model=next;
+        } catch (Exception) {
+            changeError="failed";
+        } finally {
+            int remaining=--pendingChanges;
+            operation.Release();
+            if (!closed && remaining==0) ApplyChanges();
+        }
+    }
+    void ApplyChanges() {
+        if (model==null) {
+            root.IsEnabled=true;
             Get<TextBlock>("Empty").Text=text["failed"];
             Get<Button>("Refresh").Content=text["refresh"];
             foreach (string p in pages) Nav(p).IsEnabled=false;
             power.IsEnabled=false;
             Get<Button>("Mode").IsEnabled=false;
+            Get<Button>("Language").IsEnabled=false;
+            return;
         }
-        if (failure!=null) Message(failure,true);
-        else if (page=="updates" && updateInfo==null) RunUpdate("updates");
+
+        if (!root.IsEnabled || new Labels(model.language).Code!=text.Code ||
+            !Nav("games").IsEnabled) {
+            var scroll=FindScrollViewer(rows);
+            double offset=scroll==null?0:scroll.VerticalOffset;
+            string draft=page=="processes" && process!=null?process.Text:null;
+            root.IsEnabled=true;
+            ShowPage(page,false);
+            if (draft!=null) process.Text=draft;
+            if (offset>0 && scroll!=null) scroll.ScrollToVerticalOffset(offset);
+        } else {
+            SyncControls();
+            ApplyNotice();
+            if (page=="games") SyncGameSelections();
+            else if (page=="processes") SyncProcesses();
+            else if (page=="history") HistoryPage();
+        }
+
+        if (changeError!=null) Feedback(changeError,true);
+        else if (saveRequested) Feedback("saved");
+        else Feedback("");
+        if (page=="updates" && updateInfo==null) RunUpdate("updates");
     }
     internal void Bind(Model snapshot, List<GameRow> games, string view) {
         root.IsEnabled=true;
         model=snapshot;
         library=games;
-        ShowPage(view);
+        ShowPage(view,false);
     }
-    void ShowPage(string nextPage) {
+    string displayedMode;
+    void SyncControls() {
+        power.IsChecked=model.enabled;
+        var value=Get<TextBlock>("PowerValue");
+        value.Text=text[model.enabled?"on":"off"];
+        value.Foreground=Brush(model.enabled?"#FFFFFF":"#DFCFD1");
+        if (displayedMode==model.mode) return;
+        displayedMode=model.mode;
+        Rail("Mode",0,text[model.mode],false,true);
+    }
+    void ApplyNotice() {
+        if (page=="updates") return;
+        if (!model.enabled) { Message("paused"); return; }
+        if (page=="processes") { Message("quiet"); return; }
+        if (page=="games" && !model.autoGames) { Message("autoOff"); return; }
+        if (page=="games" && model.mode=="fullscreen") { Message("fullOnly"); return; }
+        Message("");
+    }
+    void ShowPage(string nextPage,bool animate=true) {
+        CloseChooser(false);
         page=nextPage;
         text=new Labels(model.language);
+        displayedMode=null;
         power.IsEnabled=true;
         Get<Button>("Mode").IsEnabled=true;
-        power.IsChecked=model.enabled;
+        Get<Button>("Language").IsEnabled=true;
         NameControl(power,text["power"]);
         Get<TextBlock>("PowerLabel").Text=text["power"];
-        Get<TextBlock>("PowerValue").Text=text[model.enabled?"on":"off"];
         Get<TextBlock>("ModeLabel").Text=text["mode"];
         for (int i=0;i<pages.Length;i++) {
             Nav(pages[i]).IsEnabled=true;
             Rail(Nav(pages[i]).Name,symbols[i],text[pages[i]],pages[i]==page);
         }
         Rail("Language",0xE774,languageNames[text.Index],false,true);
-        Rail("Mode",0,text[model.mode],false,true);
+        SyncControls();
         Get<TextBlock>("Title").Text=text[page=="games"?"library":page];
         Get<TextBlock>("Hint").Text=text[page+"Hint"];
         Get<Button>("Refresh").Content=text["refresh"];
+        Get<Button>("Refresh").IsEnabled=true;
         rows.ItemsSource=null;
         rows.Items.Clear();
         rows.ItemTemplate=null;
         tools.Children.Clear();
-        Message(model.enabled ? "quiet" : "paused");
+        ApplyNotice();
+        Feedback("");
         if (page=="games") GamePage();
         else if (page=="processes") ProcessPage();
         else if (page=="history") HistoryPage();
         else UpdatePage();
+        if (animate) Motion.Reveal(Get<Grid>("PageSurface"),180,4);
     }
 
     TextBox Edit(string hint, DockPanel container) {
@@ -302,13 +459,19 @@ internal sealed class Panel : Window {
         if (closed || scanVersion!=version) return;
         scanning=false;
         library=found;
-        if (page=="games") Filter();
+        if (page=="games") {
+            SyncGameSelections();
+            Filter();
+        }
     }
     void GamePage() {
         var toolbar=new DockPanel();
-        var automatic=new CheckBox {Style=(Style)root.Resources["Switch"],IsChecked=model.autoGames,Margin=new Thickness(6,0,0,0)};
+        automatic=new CheckBox {Style=(Style)root.Resources["Switch"],IsChecked=model.autoGames,Margin=new Thickness(6,0,0,0)};
         NameControl(automatic,text["autoGames"]);
-        automatic.Click += delegate { Change(new {action="autoGames",value=automatic.IsChecked==true}); };
+        automatic.Click += delegate {
+            Motion.Switch(automatic);
+            Change(new {action="autoGames",value=automatic.IsChecked==true});
+        };
         AddDocked(toolbar,automatic,Dock.Right);
         var title=Label(text["autoGames"]);
         title.Margin=new Thickness(14,0,0,0);
@@ -319,10 +482,13 @@ internal sealed class Panel : Window {
         tools.Children.Add(toolbar);
         var header=new DockPanel {Margin=new Thickness(1,8,0,8)};
         select=ActionButton("",delegate {
-            Change(new {action="games",value=visible.Any(g=>!g.Active),ids=visible.Select(g=>g.Id).ToArray()});
+            bool value=visible.Any(g=>!g.Active);
+            foreach (var game in visible) game.Active=value;
+            UpdateGameCount();
+            Change(new {action="games",value=value,ids=visible.Select(g=>g.Id).ToArray()});
         });
-        select.BorderBrush=Brush("#FAFAF9");
-        select.Background=Brush("#FAFAF9");
+        select.BorderBrush=Brush("Transparent");
+        select.Background=Brush("Transparent");
         select.Foreground=Brush(Accent);
         select.FontWeight=FontWeights.SemiBold;
         AddDocked(header,select,Dock.Right);
@@ -330,31 +496,61 @@ internal sealed class Panel : Window {
         header.Children.Add(count);
         tools.Children.Add(header);
         rows.ItemTemplate=(DataTemplate)root.Resources["GameRow"];
-        if (model.enabled && !model.autoGames) Message("autoOff");
-        else if (model.enabled && model.mode=="fullscreen") Message("fullOnly");
+        SyncGameSelections();
         Filter();
         if (library==null && !scanning) Scan();
     }
     void Filter() {
-        var off=new HashSet<string>(model.disabled);
         visible=(library??new List<GameRow>()).Where(g=>(g.Name+" "+g.Store).IndexOf(query.Trim(),
             StringComparison.CurrentCultureIgnoreCase)>=0).ToList();
-        foreach (var g in visible) g.Active=!off.Contains(g.Id);
+        rows.ItemsSource=visible;
+        Get<TextBlock>("Empty").Text=library==null ? text["loading"] :
+            visible.Count>0 ? "" : text[library.Count==0?"emptyGames":"noMatches"];
+        UpdateGameCount();
+    }
+    void SyncGameSelections() {
+        automatic.IsChecked=model.autoGames;
+        var off=new HashSet<string>(model.disabled);
+        if (library!=null)
+            foreach (var game in library) game.Active=!off.Contains(game.Id);
+        UpdateGameCount();
+    }
+    void UpdateGameCount() {
         var active=visible.Count(g=>g.Active);
         select.Content=text[active==visible.Count && active!=0 ? "deselect" : "select"];
         select.IsEnabled=visible.Count>0;
         count.Text=(query.Trim().Length==0?"":text["matches"]+"  ·  ")+String.Format(text["selected"],active,visible.Count);
-        rows.ItemsSource=visible;
-        Get<TextBlock>("Empty").Text=library==null ? text["loading"] :
-            visible.Count>0 ? "" : text[library.Count==0?"emptyGames":"noMatches"];
     }
 
-    static ScrollViewer FindScroll(DependencyObject parent) {
-        var current=parent as ScrollViewer;
-        if (current!=null) return current;
+    // Preserve the existing row and its bindings when the server returned the same values.
+    void ReconcileRows<T>(IEnumerable<T> data,Func<T,object> keyFor,Func<T,Border> create) {
+        var existing=rows.Items.Cast<Border>().ToDictionary(row=>row.Tag);
+        var desired=data.Select(item=>{
+            object key=keyFor(item);
+            Border row;
+            if (!existing.TryGetValue(key,out row)) {
+                row=create(item);
+                row.Tag=key;
+            }
+            return row;
+        }).ToList();
+        var keep=new HashSet<Border>(desired);
+        for (int i=rows.Items.Count-1;i>=0;i--) {
+            if (!keep.Contains((Border)rows.Items[i])) rows.Items.RemoveAt(i);
+        }
+        for (int i=0;i<desired.Count;i++) {
+            var row=desired[i];
+            if (i<rows.Items.Count && rows.Items[i]==row) continue;
+            rows.Items.Remove(row);
+            rows.Items.Insert(i,row);
+        }
+    }
+    static ScrollViewer FindScrollViewer(DependencyObject parent) {
+        var viewer=parent as ScrollViewer;
+        if (viewer!=null) return viewer;
         for (int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++) {
-            var result=FindScroll(VisualTreeHelper.GetChild(parent,i));
-            if (result!=null) return result;
+            viewer=FindScrollViewer(VisualTreeHelper.GetChild(parent,i));
+            if (viewer!=null) return viewer;
         }
         return null;
     }
@@ -379,56 +575,65 @@ internal sealed class Panel : Window {
         line.Children.Add(ActionButton(text["exclude"],delegate { Change(new {action="process",name=process.Text,rule="exclude"}); }));
         line.Children.Add(add);
         tools.Children.Add(line);
-        foreach (string name in model.games.Union(model.excluded).OrderBy(n=>n)) {
-            var key=name;
+        SyncProcesses();
+    }
+    void SyncProcesses() {
+        var excluded=new HashSet<string>(model.excluded);
+        var names=model.games.Union(model.excluded).OrderBy(n=>n);
+        ReconcileRows(names,name=>Tuple.Create(name,excluded.Contains(name)), name=>{
             var item=new DockPanel();
-            AddDocked(item,ActionButton(text["remove"],delegate {Change(new {action="process",name=key,rule="remove"});}),Dock.Right);
+            AddDocked(item,ActionButton(text["remove"],delegate {Change(new {action="process",name=name,rule="remove"});}),Dock.Right);
             var info=new StackPanel();
             var title=Label(name+".exe",15); title.ToolTip=title.Text;
             info.Children.Add(title);
-            var excluded=model.excluded.Contains(name);
-            info.Children.Add(Label(text[excluded?"excluded":"included"],13,excluded?Accent:Muted));
+            var isExcluded=excluded.Contains(name);
+            info.Children.Add(Label(text[isExcluded?"excluded":"included"],13,isExcluded?Accent:Muted));
             item.Children.Add(info);
-            rows.Items.Add(Row(item));
-        }
+            return Row(item);
+        });
         Get<TextBlock>("Empty").Text=rows.Items.Count==0?text["emptyProcesses"]:"";
     }
     void UpdatePage() {
         Get<Button>("Refresh").Content=text["checkUpdates"];
         Get<TextBlock>("Empty").Text="";
+        updateSummary=Label("",13,Muted);
+        updateSummary.TextWrapping=TextWrapping.Wrap;
+        UpdateRow("desktopApp","updateAppLabel","updateApp",out appUpdateButton,out appUpdateDetail);
+        UpdateRow("notnowSkills","updateSkillLabel","updateSkill",out skillUpdateButton,out skillUpdateDetail);
+        SyncUpdatePage();
+    }
+
+    void SyncUpdatePage() {
         Message(updateMessage??"",updateError);
+        Get<Button>("Refresh").IsEnabled=!updating;
         var app=updateInfo==null?null:updateInfo.app;
         var version=app!=null && app.current!=null ? String.Format(text["currentBuild"],app.current) : "";
-        string appHint=app==null ? text["updateAppHint"] :
+        appUpdateDetail.Text=app==null ? text["updateAppHint"] :
             app.supported ? version : app.detail!=null ? text[app.detail] : text["appUnsupported"];
-        UpdateRow("desktopApp",appHint,"updateAppLabel","updateApp",app!=null && app.supported);
-        var skillHint=updateInfo==null ? text["updateSkillHint"] :
+        bool canUpdate=app!=null && app.supported;
+        appUpdateButton.IsEnabled=!updating && canUpdate;
+        appUpdateButton.Background=Brush(canUpdate?Accent:"#FFFFFF");
+        appUpdateButton.BorderBrush=Brush(canUpdate?Accent:"#DEDBDF");
+        appUpdateButton.Foreground=Brush(canUpdate?"#FFFFFF":Ink);
+        skillUpdateDetail.Text=updateInfo==null ? text["updateSkillHint"] :
             updateInfo.skills==0 ? text["noSkills"] : String.Format(text["managedSkills"],updateInfo.skills);
-        UpdateRow("notnowSkills",skillHint,"updateSkillLabel","updateSkill",updateInfo!=null && updateInfo.skills>0);
+        skillUpdateButton.IsEnabled=!updating && updateInfo!=null && updateInfo.skills>0;
         if (skillUpdate!=null) {
-            var summary=String.Format(text["skillSummary"],skillUpdate.updated,skillUpdate.current,
+            updateSummary.Text=String.Format(text["skillSummary"],skillUpdate.updated,skillUpdate.current,
                 skillUpdate.preserved,skillUpdate.missing);
-            var detail=Label(summary,13,Muted);
-            detail.TextWrapping=TextWrapping.Wrap;
-            rows.Items.Add(Row(detail));
+            if (updateSummary.Parent==null) rows.Items.Add(Row(updateSummary));
         }
     }
 
-    void UpdateRow(string title,string subtitle,string buttonLabel,string action,bool enabled) {
+    void UpdateRow(string title,string buttonLabel,string action,out Button button,out TextBlock detail) {
         var item=new DockPanel();
-        var button=ActionButton(text[buttonLabel],delegate { RunUpdate(action); });
-        button.IsEnabled=enabled;
-        if (action=="updateApp" && enabled) {
-            button.Background=Brush(Accent);
-            button.BorderBrush=Brush(Accent);
-            button.Foreground=Brush("#FFFFFF");
-        }
+        button=ActionButton(text[buttonLabel],delegate { RunUpdate(action); });
         AddDocked(item,button,Dock.Right);
         var info=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
         var heading=Label(text[title],15);
         heading.FontWeight=FontWeights.SemiBold;
         info.Children.Add(heading);
-        var detail=Label(subtitle,13,Muted);
+        detail=Label("",13,Muted);
         detail.Margin=new Thickness(0,4,0,0);
         detail.TextWrapping=TextWrapping.Wrap;
         info.Children.Add(detail);
@@ -437,14 +642,17 @@ internal sealed class Panel : Window {
     }
 
     async void RunUpdate(string action) {
-        if (closed || busy) return;
-        busy=true;
-        root.IsEnabled=false;
-        Message(action=="updates"?"checkingUpdates":"applyingUpdates");
+        if (closed || updating) return;
+        updating=true;
+        updateMessage=action=="updates"?"checkingUpdates":"applyingUpdates";
+        updateError=false;
+        if (page=="updates") SyncUpdatePage();
         string restart=null;
         string result=null;
         bool error=false;
+        await operation.WaitAsync();
         try {
+            if (closed) return;
             var info=await Task.Run(()=>Bridge.Updates(action));
             error=info.error!=null;
             if (error) result=info.error;
@@ -460,13 +668,14 @@ internal sealed class Panel : Window {
         } catch (Exception) {
             result="failed";
             error=true;
+        } finally {
+            updating=false;
+            operation.Release();
         }
-        busy=false;
         if (closed) return;
-        root.IsEnabled=true;
         updateMessage=result;
         updateError=error;
-        ShowPage("updates");
+        if (page=="updates") SyncUpdatePage();
         if (restart!=null) {
             try {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(restart,"restart") {
@@ -481,8 +690,7 @@ internal sealed class Panel : Window {
     }
 
     void HistoryPage() {
-        if (model.enabled) Message("");
-        foreach (var entry in model.recent) {
+        ReconcileRows(model.recent,entry=>Tuple.Create(entry.id,entry.status),entry=>{
             var item=new DockPanel();
             string id=entry.id;
             if (entry.status=="pending" || entry.status=="held" || entry.status=="approved") {
@@ -512,8 +720,8 @@ internal sealed class Panel : Window {
             detail.ToolTip=detail.Text+"   ·   "+id;
             info.Children.Add(detail);
             item.Children.Add(info);
-            rows.Items.Add(Row(item));
-        }
+            return Row(item);
+        });
         Get<TextBlock>("Empty").Text=rows.Items.Count==0?text["emptyHistory"]:"";
     }
 }
