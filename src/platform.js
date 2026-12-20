@@ -28,7 +28,17 @@ export function probeStatus() {
   return 'ready'
 }
 
+export function assertWindowsInstall() {
+  if (windows) return
+  if (wsl) {
+    if (probeStatus() === 'ready') return
+    throw Error('NotNow requires the Windows detector in WSL. Run notnow setup on Windows and share its NOTNOW_HOME.')
+  }
+  throw Error('NotNow supports Windows. Installation is blocked on '+process.platform+'.')
+}
+
 export function setup() {
+  assertWindowsInstall()
   if (!windows) return probeStatus()
   ensure(home)
   const root = process.env.SystemRoot

@@ -12,7 +12,7 @@ NotNowは、ローカルで動くCLI、ツール実行前のフック、英語�
 
 たとえばフルスクリーンでゲームをしている間、対応するフックは画面を開くPlaywrightテストを止め、保留リストに記録します。代わりに画面を表示しないヘッドレス実行を提案します。ゲームを終了してもテストは自動で始まりません。再開するかどうかは自分で決められます。
 
-**Windows・WSL対応** · [MITライセンス](LICENSE) · 実行時のnpm依存なし · テレメトリー・常駐サービスなし
+**Windows向け** · [MITライセンス](LICENSE) · 実行時のnpm依存なし · テレメトリー・常駐サービスなし
 
 ## Windowsで始める
 
@@ -69,13 +69,15 @@ notnow doctor
 
 フックを実行しないクライアント、各種エディタ拡張、同じ提供元のデスクトップアプリでの動作は保証されません。設定場所、代替手順、WSLの設定は[連携ガイド（英語）](docs/integrations.md)を参照してください。
 
-### Skillだけを導入する
+### Windows向けSkillを導入する
 
-```sh
-npx skills add Riyoway/NotNow --skill notnow
+WindowsでNotNow CLIを導入した後、次のコマンドでエージェント個別のフックを追加せずに共通Skillを導入できます。
+
+```powershell
+notnow install --agents universal
 ```
 
-導入されるのは指示書だけです。CLI、検出プログラム、フックは別途必要です。オフラインでは `skills/notnow` を対応するSkillフォルダにコピーします。CLIがあれば `notnow install --agents universal` でも共通のSkillだけを導入できます。
+npmではWindows以外へのインストールをブロックします。OSを確認できるNotNowのインストーラーに誘導するため、外部のSkillインストーラーの既定の検索対象から外しています。WSLは[Windows側の検出プログラム](docs/integrations.md#windows-and-wsl)と連携できます。
 
 ## ゲーム中や全画面表示中だけ保護する
 

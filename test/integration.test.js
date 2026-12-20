@@ -35,6 +35,25 @@ const payload = (session, command = 'playwright test --headed') => ({
   cwd:root,session_id:session,tool_name:'Bash',tool_input:{command}
 })
 
+test('non-Windows installers reject the package and hooks before creating local state', () => {
+  const platformRoot = path.join(root,'unsupported')
+  const env = {...process.env, NOTNOW_HOME:path.join(platformRoot,'state'),
+    NOTNOW_AGENT_HOME:path.join(platformRoot,'profile')}
+  const preinstall = new URL('../scripts/check-install-platform.js',import.meta.url).href
+  const app = new URL('../bin/notnow.js',import.meta.url).href
+  for (const platform of ['linux','darwin']) {
+    const mock = 'Object.defineProperty(process,"platform",{value:'+JSON.stringify(platform)+'});'
+    for (const [entry, args] of [[preinstall,[]],[app,['install','--agents','universal']],[app,['setup']]]) {
+      const code = mock + 'await import('+JSON.stringify(entry)+')'
+      const r = spawnSync(process.execPath,['--input-type=module','-e',code,'--',cli,...args],
+        {cwd:root,env,windowsHide:true,encoding:'utf8'})
+      assert.equal(r.status,1,r.stderr)
+      assert.match(r.stderr,/NotNow (requires|supports) Windows/)
+    }
+  }
+  assert.equal(fs.existsSync(platformRoot),false)
+})
+
 test('Windows setup keeps ordinary samples identity-free and can identify the foreground for the overlay',
   {skip:platform!=='windows'}, t => {
   assert.equal(setup(),'ready')

@@ -12,7 +12,7 @@ NotNow is a local CLI, a set of pre-tool hooks and an English [Agent Skill](skil
 
 For example, during a fullscreen game, a supported hook can deny a headed Playwright test, save a reviewable operation and suggest a headless run. Closing the game never executes the postponed test. You decide whether to return to it.
 
-**Windows and WSL** · [MIT](LICENSE) · No runtime npm dependencies · No telemetry or background service
+**Windows** · [MIT](LICENSE) · No runtime npm dependencies · No telemetry or background service
 
 ## Quick start on Windows
 
@@ -69,13 +69,15 @@ The first launch builds the desktop helper locally. The Windows tray waits for c
 
 No guarantee extends to clients that skip hooks, to every editor extension or to desktop applications from the same vendor. See [integration details](docs/integrations.md) for exact locations, fallback steps and the WSL setup.
 
-### Skill only
+### Install the Windows Skill
 
-```sh
-npx skills add Riyoway/NotNow --skill notnow
+After installing the NotNow CLI on Windows, run this command to install the shared Skill without agent-specific hooks.
+
+```powershell
+notnow install --agents universal
 ```
 
-This installs instructions only. It does not install the CLI, detector or hooks. For offline use copy `skills/notnow` to a supported skill directory. The built-in installer can also install just the shared skill with `notnow install --agents universal`.
+The npm installer blocks other OS targets. The Skill is hidden from default third-party discovery so users go through NotNow’s platform check. Windows users can also connect a WSL session to the [Windows detector](docs/integrations.md#windows-and-wsl).
 
 ## Game and fullscreen protection
 

@@ -7,10 +7,9 @@ Run date 2026-12-19. Windows x64 release 10.0.26300, Node.js 22.23.4, npm 10.9.9
 ```sh
 npm test
 npm run bench -- 25
-npx skills add . --skill notnow --list
 ```
 
-The Node tests need no package downloads. The skills CLI discovery check may fetch the external CLI. The benchmark uses a disposable home. On Windows it compiles a fresh probe. It reports only the timings and platform.
+The Node tests need no package downloads. The benchmark uses a disposable home. On Windows it compiles a fresh probe and reports the timings and platform.
 
 | Check | Result |
 | --- | --- |
@@ -22,7 +21,7 @@ The Node tests need no package downloads. The skills CLI discovery check may fet
 | Windows–WSL interop | Linux Node invoked the Windows executable. A timed DND setting written on Windows was visible in WSL. A record created by WSL was readable on Windows |
 | Concurrent work | Eight concurrent deferrals collapsed into five distinct tasks. Two simultaneous claims yielded one release |
 | Install/uninstall | Isolated npm prefix, local package link, CLI setup, hook registration, uninstall and npm removal. Pre-existing hooks, added settings and modified skills survived. Invalid JSON, duplicate keys and unsafe integers were rejected |
-| Skill | Skill validator passed. skills CLI 1.11.0 listed one skill named notnow. An independent simulated checkout and streaming task exposed an early expiry subsequently fixed and covered by a regression test |
+| Skill | An independent simulated checkout and streaming task exposed an early expiry subsequently fixed and covered by a regression test. Use the NotNow installer for platform checks |
 | Protocol fixtures | Denials and safe calls for Codex, Claude Code, Gemini CLI, Cursor and Copilot CLI. Scoped later-turn context for Codex, Claude Code and Gemini CLI |
 | Real local clients | Codex CLI 0.162.1 and Claude Code 2.1.337 each reached a local denial, recorded the operation and issued one matching retry following explicit approval |
 

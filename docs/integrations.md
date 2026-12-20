@@ -17,7 +17,7 @@ Paths below are relative to the user's home. A shared skill means `.agents/skill
 | cline | `.cline/skills` | Advisory only. Enable skills as required by the installed release. |
 | windsurf | Shared skill | Advisory only. For a legacy client that does not read the shared directory, copy the skill folder to the workspace's `.windsurf/skills/`. |
 | roo | `.roo/skills` | Legacy or compatible fork only. The original extension was shut down. |
-| universal | Shared skill | Explicit selection only. Other skill readers can copy the folder into their documented search path. |
+| universal | Shared skill | Explicit selection through the NotNow installer. |
 
 See the hook references for [Codex](https://developers.openai.com/codex/hooks/), [Claude Code](https://code.claude.com/docs/en/hooks), [Gemini CLI](https://geminicli.com/docs/hooks/reference/), [Cursor](https://cursor.com/docs/agent/hooks) and [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference). A protocol test feeds documented JSON to the adapter. It cannot attest to loading, trust, timeouts or enforcement in an untested host build.
 
@@ -29,18 +29,19 @@ Cursor, Copilot CLI, OpenCode, Cline, Windsurf, legacy Roo and generic skill rea
 
 ## Windows and WSL
 
+The npm package installs on Windows. The NotNow installer also supports a WSL session connected to a prepared Windows detector. Standalone Linux and macOS installations are blocked.
+
 1. Use Windows Node to run `notnow setup`. Read the absolute home printed by setup. Keep it private and on a local Windows drive accessible from both environments.
-2. In WSL, install the same checkout with Linux Node. Set the shared directory before installation and for future CLI calls. For example, for the default Windows home of an account named Alex, use the following commands inside WSL.
+2. In WSL, run the CLI directly from the same checkout with Linux Node. Set the shared directory before installation and for future CLI calls. This example uses the default Windows home of an account named Alex.
 
 ```sh
 export NOTNOW_HOME=/mnt/c/Users/Alex/.notnow
-npm install --global .
-notnow doctor
-notnow install --agents "codex,claude"
+node ./bin/notnow.js doctor
+node ./bin/notnow.js install --agents "codex,claude"
 ```
 
 3. Use the appropriate native installer in each environment. Windows and WSL have separate integration ledgers. WSL uses the Windows helper through executable interoperability. The queue and DND switch are shared. Approve and claim in the originating environment so paths and directory identities match. Run the same version on both sides. A binary/source mismatch needs Windows setup again.
-4. Verify the doctor output reports `wsl` and a ready probe. If no Windows interop or executable mount is available, missing core detection defaults to protection. Ordinary Linux and macOS currently provide manual control and the queue. To opt into manual-only operation there, set `unknown` to `allow` explicitly.
+4. Verify the doctor output reports `wsl` and a ready probe. Without the shared Windows probe the NotNow installer blocks registration. If interoperability fails after installation, the missing-signal policy still applies to activity checks.
 
 ## Removal and recovery
 

@@ -12,7 +12,7 @@ NotNow 包含本地命令行工具（CLI）、工具调用前运行的钩子和�
 
 例如，当你全屏玩游戏时，受支持的钩子可以拦截会弹出浏览器窗口的 Playwright 测试，将其记入待处理列表，并建议改用无头模式。退出游戏后，测试不会自动启动。是否继续由你决定。
 
-**支持 Windows 和 WSL** · [MIT 许可证](LICENSE) · 运行时无 npm 依赖 · 无遥测或常驻服务
+**面向 Windows** · [MIT 许可证](LICENSE) · 运行时无 npm 依赖 · 无遥测或常驻服务
 
 ## 在 Windows 上快速开始
 
@@ -69,13 +69,15 @@ notnow doctor
 
 对于跳过钩子的客户端、各类编辑器扩展或同一厂商的桌面应用，无法保证相同的保护效果。配置位置、替代方案和 WSL 设置详见[集成指南（英文）](docs/integrations.md)。
 
-### 仅安装 Skill
+### 安装 Windows 专用 Skill
 
-```sh
-npx skills add Riyoway/NotNow --skill notnow
+在 Windows 上安装 NotNow CLI 后，运行下方命令安装通用 Skill，无需为各智能体注册钩子。
+
+```powershell
+notnow install --agents universal
 ```
 
-此命令只安装操作指引。CLI、检测程序和钩子需要单独安装。离线使用时，将 `skills/notnow` 复制到客户端支持的 Skill 目录。已安装 CLI 的用户也可以用 `notnow install --agents universal` 只安装通用 Skill。
+npm 会阻止在 Windows 以外的目标平台安装。为了引导用户使用带平台检查的 NotNow 安装程序，该 Skill 不会出现在第三方安装工具的默认搜索结果中。WSL 可连接 [Windows 检测程序](docs/integrations.md#windows-and-wsl)。
 
 ## 仅在游戏或全屏时启用保护
 

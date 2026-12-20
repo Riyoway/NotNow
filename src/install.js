@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { adapters } from './adapters.js'
 import { atomic, digest, ensure, file, home, locked, readJson, writeJson } from './store.js'
-import { platform, probeStatus, setup } from './platform.js'
+import { assertWindowsInstall, platform, probeStatus, setup } from './platform.js'
 
 const profile = path.resolve(process.env.NOTNOW_AGENT_HOME || os.homedir())
 const ledger = file('integrations-' + digest(platform + profile).slice(0, 12) + '.json')
@@ -129,6 +129,7 @@ function planHooks(agent, target) {
 }
 
 export function install(selected) {
+  assertWindowsInstall()
   return locked('install', () => {
     const agents = selected || inventory().filter(a => a.detected).map(a => a.agent)
     if (!agents.length) throw Error('No agents detected. Specify --agents "codex,claude" or --agents universal.')

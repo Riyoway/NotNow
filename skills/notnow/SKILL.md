@@ -1,12 +1,17 @@
 ---
 name: notnow
-description: Check local activity before visible browser work, desktop automation, focus changes, screenshots, notifications or heavy workloads. Defer disruptive actions, continue quiet work and review pending NotNow operations with the user.
+description: Check local Windows desktop activity before visible browser work, desktop automation, focus changes, screenshots, notifications or heavy workloads. Defer disruptive actions, continue quiet work and review pending NotNow operations with the user.
 license: MIT
+compatibility: Windows 10 or 11 with the NotNow CLI and Windows detector. WSL requires a shared NotNow Windows detector.
+metadata:
+  internal: "true"
 ---
 
 # NotNow
 
 Protect the user's desktop while continuing the task. This skill is advisory. Keep host permissions and the user's instructions in force.
+
+Use this skill for a Windows desktop. On WSL, use it only with a ready shared Windows detector reported by `notnow doctor --json`. If the operating system or detector is unsupported, stop using this skill and keep the existing tool permissions. Install through NotNow so its installer checks the platform.
 
 Honor activities the user tells you about even if detection misses them. For a requested quiet period, use a timed override such as `notnow dnd on --reason streaming --for 45m`. Preserve existing protection. Never shorten or disable it without permission.
 

@@ -12,7 +12,7 @@ NotNow는 로컬 CLI와 도구 실행 전 훅, 영어로 작성된 [Agent Skill]
 
 예를 들어 전체 화면으로 게임을 하는 동안 지원되는 훅은 브라우저 창을 띄우는 Playwright 테스트를 차단하고, 해당 작업을 보류 목록에 기록한 뒤 창을 띄우지 않는 헤드리스 실행을 제안합니다. 게임이 끝나도 테스트는 자동으로 시작되지 않습니다. 재개 여부는 사용자가 결정합니다.
 
-**Windows 및 WSL** · [MIT 라이선스](LICENSE) · 실행 시 npm 의존성 없음 · 원격 측정 및 상주 서비스 없음
+**Windows용** · [MIT 라이선스](LICENSE) · 실행 시 npm 의존성 없음 · 원격 측정 및 상주 서비스 없음
 
 ## Windows에서 시작하기
 
@@ -69,13 +69,15 @@ notnow doctor
 
 훅을 건너뛰는 클라이언트, 각종 편집기 확장, 같은 공급업체의 데스크톱 앱까지 보호된다고 보장할 수 없습니다. 설정 파일 위치, 대체 절차, WSL 설정은 [연동 가이드(영어)](docs/integrations.md)를 참고하세요.
 
-### Skill만 설치하기
+### Windows용 Skill 설치
 
-```sh
-npx skills add Riyoway/NotNow --skill notnow
+Windows에서 NotNow CLI를 설치한 후 아래 명령으로 에이전트별 훅 없이 공용 Skill을 설치하세요.
+
+```powershell
+notnow install --agents universal
 ```
 
-이 명령은 지침만 설치합니다. CLI, 감지 프로그램, 훅은 별도로 설치해야 합니다. 오프라인에서는 `skills/notnow` 폴더를 클라이언트가 지원하는 Skill 디렉터리에 복사하세요. CLI가 있다면 `notnow install --agents universal`로 공용 Skill만 설치할 수도 있습니다.
+npm은 Windows 이외의 운영 체제에 설치를 차단합니다. 플랫폼을 확인하는 NotNow 설치 경로를 사용하도록 외부 Skill 설치 도구의 기본 검색에서 제외합니다. WSL은 [Windows 감지 프로그램](docs/integrations.md#windows-and-wsl)과 연동할 수 있습니다.
 
 ## 게임 또는 전체 화면에서만 보호하기
 

@@ -7,6 +7,7 @@
   "license": "MIT",
   "type": "module",
   "bin": { "notnow": "bin/notnow.js" },
+  "os": ["win32"],
   "engines": { "node": ">=20.10" },
   "files": [
     "assets/notnow.gif", "assets/notnow.ico", "bin", "src", "native", "skills", "scripts", "test",
@@ -14,6 +15,7 @@
     "README.md", "README.ja.md", "README.ko.md", "README.zh-CN.md"
   ],
   "scripts": {
+    "preinstall": "node scripts/check-install-platform.js",
     "test": "node --test",
     "bench": "node scripts/bench.js"
   }
