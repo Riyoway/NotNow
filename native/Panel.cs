@@ -54,6 +54,12 @@ internal sealed class GameRow : INotifyPropertyChanged {
         Store=source.Store=="steam" ? "Steam" : "Epic Games";
         Id=source.Id;
     }
+    public GameRow(ManualGame process,string sourceLabel) {
+        Name=process.name+".exe";
+        Id=process.id;
+        Store=sourceLabel;
+        requested=true;
+    }
 }
 
 internal sealed class Panel : Window {
@@ -72,6 +78,7 @@ internal sealed class Panel : Window {
     StackPanel processActions;
     readonly SemaphoreSlim operation=new SemaphoreSlim(1);
     readonly ChoiceMenu chooser;
+    readonly Func<string,UpdateResult> updateRequest;
     int pendingChanges;
     string changeError;
     bool saveRequested;
@@ -79,6 +86,7 @@ internal sealed class Panel : Window {
     Model model;
     Labels text = Labels.Current();
     List<GameRow> library;
+    List<GameRow> manualLibrary=new List<GameRow>();
     List<GameRow> visible = new List<GameRow>();
     TextBox search, process;
     Button select;
@@ -91,6 +99,7 @@ internal sealed class Panel : Window {
     bool updateError;
     Button appUpdateButton, skillUpdateButton;
     TextBlock appUpdateDetail, skillUpdateDetail, updateSummary;
+    TextBlock appUpdateStatus, skillUpdateStatus;
     internal bool IsWorking { get { return pendingChanges!=0 || updating || processPicker.IsLoading; } }
     internal bool IsChooserOpen { get { return chooser.Owner!=null; } }
 
@@ -161,8 +170,9 @@ internal sealed class Panel : Window {
         },animated);
     }
 
-    public Panel(bool start=true,string initialPage="games") {
+    public Panel(bool start=true,string initialPage="games",Func<string,UpdateResult> updater=null) {
         Title="NotNow";
+        updateRequest=updater??Bridge.Updates;
         page=initialPage;
         Width=880; Height=650; MinWidth=760; MinHeight=535;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -182,11 +192,12 @@ internal sealed class Panel : Window {
         tools=Get<StackPanel>("Tools");
         rows=Get<ListBox>("Rows");
         power=Get<CheckBox>("Power");
-        processPicker=new RunningProcessPicker(root,executable=>{
+        processPicker=new RunningProcessPicker(root,(executable,rule)=>{
             CloseProcessPicker(false);
             process.Text=executable;
             process.Focus();
             process.CaretIndex=process.Text.Length;
+            Change(new {action="process",name=executable,rule=rule});
         },()=>CloseProcessPicker(true));
         power.Click += delegate {
             Motion.Switch(power);
@@ -208,6 +219,9 @@ internal sealed class Panel : Window {
             };
         }
         Get<Button>("Refresh").Click += delegate { Refresh(); };
+        Get<Button>("Overlay").Click+=delegate {
+            Desktop.ToggleOverlay();
+        };
         rows.AddHandler(ButtonBase.ClickEvent,new RoutedEventHandler(RowClick));
         PreviewMouseDown += delegate(object sender,MouseButtonEventArgs e) {
             if (chooser.Owner!=null && !chooser.Contains(e.OriginalSource as DependencyObject))
@@ -306,7 +320,9 @@ internal sealed class Panel : Window {
         } else {
             SyncControls();
             ApplyNotice();
-            if (page=="games") SyncGameSelections();
+            if (page=="games") {
+                if (SyncGameSelections()) Filter();
+            }
             else if (page=="processes") SyncProcesses();
             else if (page=="history") HistoryPage();
         }
@@ -361,6 +377,9 @@ internal sealed class Panel : Window {
         Get<TextBlock>("Title").Text=text[page=="games"?"library":page];
         Get<TextBlock>("Hint").Text=text[page+"Hint"];
         Get<Button>("Refresh").Content=text["refresh"];
+        var overlay=Get<Button>("Overlay");
+        overlay.Content=text["overlayButton"];
+        overlay.ToolTip=text["overlayHint"];
         Get<Button>("Refresh").IsEnabled=true;
         rows.ItemsSource=null;
         rows.Items.Clear();
@@ -452,19 +471,26 @@ internal sealed class Panel : Window {
         if (library==null && !scanning) Scan();
     }
     void Filter() {
-        visible=(library??new List<GameRow>()).Where(g=>(g.Name+" "+g.Store).IndexOf(query.Trim(),
+        visible=manualLibrary.Concat(library??new List<GameRow>()).Where(g=>(g.Name+" "+g.Store).IndexOf(query.Trim(),
             StringComparison.CurrentCultureIgnoreCase)>=0).ToList();
         rows.ItemsSource=visible;
-        Get<TextBlock>("Empty").Text=library==null ? text["loading"] :
-            visible.Count>0 ? "" : text[library.Count==0?"emptyGames":"noMatches"];
+        Get<TextBlock>("Empty").Text=visible.Count>0 ? "" : library==null ? text["loading"] :
+            text[library.Count+manualLibrary.Count==0?"emptyGames":"noMatches"];
         UpdateGameCount();
     }
-    void SyncGameSelections() {
+    bool SyncGameSelections() {
         automatic.IsChecked=model.autoGames;
         var off=new HashSet<string>(model.disabled);
+        var processes=model.manualGames??new ManualGame[0];
+        var sourceLabel=text["manualGame"];
+        bool changed=!processes.Select(item=>item.id).SequenceEqual(manualLibrary.Select(row=>row.Id)) ||
+            manualLibrary.Any(row=>row.Store!=sourceLabel);
+        if (changed) manualLibrary=processes.Select(item=>new GameRow(item,sourceLabel)).ToList();
+        foreach (var game in manualLibrary) game.Active=!off.Contains(game.Id);
         if (library!=null)
             foreach (var game in library) game.Active=!off.Contains(game.Id);
         UpdateGameCount();
+        return changed;
     }
     void UpdateGameCount() {
         var active=visible.Count(g=>g.Active);
@@ -568,8 +594,8 @@ internal sealed class Panel : Window {
         Get<TextBlock>("Empty").Text="";
         updateSummary=Label("",13,Muted);
         updateSummary.TextWrapping=TextWrapping.Wrap;
-        UpdateRow("desktopApp","updateAppLabel","updateApp",out appUpdateButton,out appUpdateDetail);
-        UpdateRow("notnowSkills","updateSkillLabel","updateSkill",out skillUpdateButton,out skillUpdateDetail);
+        UpdateRow("desktopApp","updateApp",out appUpdateButton,out appUpdateDetail,out appUpdateStatus);
+        UpdateRow("notnowSkills","updateSkill",out skillUpdateButton,out skillUpdateDetail,out skillUpdateStatus);
         SyncUpdatePage();
     }
 
@@ -578,27 +604,60 @@ internal sealed class Panel : Window {
         Get<Button>("Refresh").IsEnabled=!updating;
         var app=updateInfo==null?null:updateInfo.app;
         var version=app!=null && app.current!=null ? String.Format(text["currentBuild"],app.current) : "";
-        appUpdateDetail.Text=app==null ? text["updateAppHint"] :
-            app.supported ? version : app.detail!=null ? text[app.detail] : text["appUnsupported"];
-        bool canUpdate=app!=null && app.supported;
-        appUpdateButton.IsEnabled=!updating && canUpdate;
-        appUpdateButton.Background=Brush(canUpdate?Accent:"#FFFFFF");
-        appUpdateButton.BorderBrush=Brush(canUpdate?Accent:"#DEDBDF");
-        appUpdateButton.Foreground=Brush(canUpdate?"#FFFFFF":Ink);
-        skillUpdateDetail.Text=updateInfo==null ? text["updateSkillHint"] :
-            updateInfo.skills==0 ? text["noSkills"] : String.Format(text["managedSkills"],updateInfo.skills);
-        skillUpdateButton.IsEnabled=!updating && updateInfo!=null && updateInfo.skills>0;
+        appUpdateDetail.Text=app==null ? text["updateAppHint"] : app.detail!=null ? text[app.detail] :
+            app.state=="available" ? String.Format(text["newBuild"],app.current,app.latest) : version;
+        bool canUpdate=app!=null && (app.state=="available" || app.state=="apply");
+        string appState=app==null?null:app.state;
+        string appAction=appState=="apply"?"applyBuildLabel":"updateAppLabel";
+        ShowUpdateAction(appUpdateButton,appUpdateStatus,canUpdate,appAction,appState=="current",
+            appState=="unavailable"?"updateCheckUnavailable":"");
+        var skills=updateInfo==null?null:updateInfo.skillCheck;
+        string skillError=skills==null?null:skills.detail;
+        skillUpdateDetail.Text=updateInfo==null ? text["updateSkillHint"] : updateInfo.skills==0 ? text["noSkills"] :
+            skillError!=null ? text[skillError] : skills!=null && skills.available>0 ?
+                String.Format(text["availableSkills"],skills.available,updateInfo.skills) :
+                String.Format(text["managedSkills"],updateInfo.skills);
+        bool skillsCurrent=skills!=null && skills.detail==null && skills.current>0 && skills.current==updateInfo.skills;
+        string skillStatus=skillError!=null?"updateCheckUnavailable":
+            skills!=null && skills.available==0 && !skillsCurrent?"noSkillUpdates":"";
+        ShowUpdateAction(skillUpdateButton,skillUpdateStatus,skills!=null && skills.available>0,"updateSkillLabel",skillsCurrent,skillStatus);
         if (skillUpdate!=null) {
-            updateSummary.Text=String.Format(text["skillSummary"],skillUpdate.updated,skillUpdate.current,
+            updateSummary.Text=String.Format(text["skillSummary"],skillUpdate.updated,skillUpdate.currentSkills,
                 skillUpdate.preserved,skillUpdate.missing);
             if (updateSummary.Parent==null) rows.Items.Add(Row(updateSummary));
+        } else if (skills!=null && skills.detail==null && (skills.preserved>0 || skills.missing>0)) {
+            updateSummary.Text=String.Format(text["skillSummary"],0,skills.current,skills.preserved,skills.missing);
+            if (updateSummary.Parent==null) rows.Items.Add(Row(updateSummary));
+        } else {
+            var row=updateSummary.Parent as Border;
+            if (row!=null) rows.Items.Remove(row);
         }
     }
 
-    void UpdateRow(string title,string buttonLabel,string action,out Button button,out TextBlock detail) {
+    void ShowUpdateAction(Button button,TextBlock status,bool canUpdate,string action,bool current,string other) {
+        button.Content=text[action];
+        button.Visibility=canUpdate ? Visibility.Visible : Visibility.Collapsed;
+        button.IsEnabled=canUpdate && !updating;
+        status.Text=text[current?"upToDate":other];
+        status.Foreground=Brush(current?"#34644D":Muted);
+        status.Visibility=canUpdate || status.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
+    }
+
+    void UpdateRow(string title,string action,out Button button,out TextBlock detail,out TextBlock status) {
         var item=new DockPanel();
-        button=ActionButton(text[buttonLabel],delegate { RunUpdate(action); });
-        AddDocked(item,button,Dock.Right);
+        button=ActionButton("",delegate { RunUpdate(action); });
+        if (action=="updateApp") {
+            button.Background=Brush(Accent);
+            button.BorderBrush=Brush(Accent);
+            button.Foreground=Brush("#FFFFFF");
+        }
+        var actions=new Grid();
+        actions.Children.Add(button);
+        status=Label("",13,Muted);
+        status.Margin=new Thickness(12,0,0,0);
+        status.FontWeight=FontWeights.SemiBold;
+        actions.Children.Add(status);
+        AddDocked(item,actions,Dock.Right);
         var info=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
         var heading=Label(text[title],15);
         heading.FontWeight=FontWeights.SemiBold;
@@ -623,21 +682,36 @@ internal sealed class Panel : Window {
         await operation.WaitAsync();
         try {
             if (closed) return;
-            var info=await Task.Run(()=>Bridge.Updates(action));
+            var info=await Task.Run(()=>updateRequest(action));
             error=info.error!=null;
-            if (error) result=info.error;
-            else if (action=="updates") updateInfo=info;
+            if (error) {
+                result=info.error;
+                if (action=="updates") { updateInfo=null; skillUpdate=null; }
+                else if (action=="updateApp" && (result=="dirtyCheckout" || result=="divergedCheckout")) {
+                    updateInfo.app.state="blocked";
+                    updateInfo.app.detail=result;
+                }
+            } else if (action=="updates") {
+                updateInfo=info;
+                skillUpdate=null;
+            }
             else if (action=="updateApp") {
                 updateInfo.app.current=info.current;
+                updateInfo.app.state="current";
+                updateInfo.app.detail=null;
                 restart=info.restart;
                 result=restart==null ? "appCurrent" : "appRestart";
             } else {
                 skillUpdate=info;
+                updateInfo.skillCheck=new SkillCheck {
+                    current=info.currentSkills+info.updated,preserved=info.preserved,missing=info.missing
+                };
                 result=info.updated==0 ? null : "skillsUpdated";
             }
         } catch (Exception) {
             result="failed";
             error=true;
+            if (action=="updates") { updateInfo=null; skillUpdate=null; }
         } finally {
             updating=false;
             operation.Release();
@@ -654,7 +728,8 @@ internal sealed class Panel : Window {
             } catch (Exception) {
                 updateMessage="restartFailed";
                 updateError=true;
-                Message(updateMessage,true);
+                updateInfo.app.state="apply";
+                if (page=="updates") SyncUpdatePage();
             }
         }
     }

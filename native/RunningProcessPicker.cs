@@ -14,9 +14,9 @@ internal sealed class RunningProcessPicker {
     readonly Grid view, ruleRows;
     readonly TextBox search;
     readonly ListBox list;
-    readonly Button reload, choose;
+    readonly Button reload, choose, exclude;
     readonly TextBlock hint, count;
-    readonly Action<string> selected;
+    readonly Action<string,string> selected;
     readonly Action close;
     Labels text;
     RunningApp[] apps;
@@ -26,7 +26,7 @@ internal sealed class RunningProcessPicker {
     public bool IsOpen { get { return view.Visibility==Visibility.Visible; } }
     public bool IsLoading { get { return loading; } }
 
-    public RunningProcessPicker(Grid root,Action<string> selected,Action close) {
+    public RunningProcessPicker(Grid root,Action<string,string> selected,Action close) {
         this.selected=selected;
         this.close=close;
         view=(Grid)root.FindName("RunningPicker");
@@ -35,16 +35,14 @@ internal sealed class RunningProcessPicker {
         list=(ListBox)root.FindName("RunningNames");
         reload=(Button)root.FindName("RunningRefresh");
         choose=(Button)root.FindName("RunningChoose");
+        exclude=(Button)root.FindName("RunningExclude");
         hint=(TextBlock)root.FindName("RunningEmpty");
         count=(TextBlock)root.FindName("RunningCount");
 
         search.TextChanged+=delegate { Filter(false); };
-        list.SelectionChanged+=delegate { choose.IsEnabled=list.SelectedItem is RunningApp; };
-        list.MouseDoubleClick+=delegate(object sender,MouseButtonEventArgs e) {
-            var target=e.OriginalSource as DependencyObject;
-            if (target!=null && ItemsControl.ContainerFromElement(list,target) is ListBoxItem) Choose();
-        };
-        choose.Click+=delegate { Choose(); };
+        list.SelectionChanged+=delegate { SyncActions(); };
+        choose.Click+=delegate { Choose("include"); };
+        exclude.Click+=delegate { Choose("exclude"); };
         reload.Click+=delegate { Refresh(); };
         view.PreviewKeyDown+=Keys;
     }
@@ -60,7 +58,8 @@ internal sealed class RunningProcessPicker {
         AutomationProperties.SetName(search,label.Text);
         AutomationProperties.SetName(list,text["runningProcesses"]);
         reload.Content=text["refresh"];
-        choose.Content=text["useProcess"];
+        choose.Content=text["include"];
+        exclude.Content=text["exclude"];
         search.Clear();
         search.Focus();
         Refresh();
@@ -145,7 +144,7 @@ internal sealed class RunningProcessPicker {
         var retained=previous==null?null:matches.FirstOrDefault(app=>
             String.Equals(app.Key,previous.Key,StringComparison.OrdinalIgnoreCase));
         list.SelectedIndex=retained==null?(matches.Length>0?0:-1):Array.IndexOf(matches,retained);
-        choose.IsEnabled=list.SelectedItem is RunningApp;
+        SyncActions();
         hint.Text=loading && apps==null?text["loading"]:
             failed && apps==null?text["runningReadFailed"]:
             matches.Length!=0?"":text[query.Length==0?"noRunning":"noRunningMatch"];
@@ -153,15 +152,18 @@ internal sealed class RunningProcessPicker {
             apps==null?"":String.Format(text["runningCount"],matches.Length);
     }
 
-    void Choose() {
+    void SyncActions() {
+        choose.IsEnabled=exclude.IsEnabled=list.SelectedItem is RunningApp;
+    }
+    void Choose(string rule) {
         var app=list.SelectedItem as RunningApp;
-        if (app!=null) selected(app.ExeName);
+        if (app!=null) selected(app.ExeName,rule);
     }
     void Keys(object sender,KeyEventArgs e) {
         if (e.Key==Key.Escape) {
             close();
         } else if (e.Key==Key.Enter && (search.IsKeyboardFocusWithin || list.IsKeyboardFocusWithin)) {
-            Choose();
+            if (choose.IsEnabled) choose.Focus();
         } else if (e.Key==Key.Down && search.IsKeyboardFocusWithin && list.SelectedItem!=null) {
             list.ScrollIntoView(list.SelectedItem);
             list.UpdateLayout();

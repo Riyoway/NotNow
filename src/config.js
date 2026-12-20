@@ -1,4 +1,6 @@
-import { readJson, file } from './store.js'
+import { readJson, file, digest } from './store.js'
+
+export const manualGameId = name => 'manual:' + digest(name).slice(0,32)
 
 export const suggestions = {
   safe: 'Continue background work.',
@@ -44,7 +46,7 @@ export function config(input = readJson(file('config.json'), {})) {
       requireValid(Array.isArray(current) && current.every(s => typeof s === 'string' && s.length > 0 &&
         s.length <= 200 && (key !== 'ignoreSignals' || signals.includes(s))), key)
       if (key === 'disabledGames') {
-        requireValid(current.every(id => /^(steam|epic):[a-f0-9]{32}$/.test(id)), key)
+        requireValid(current.every(id => /^(steam|epic|manual):[a-f0-9]{32}$/.test(id)), key)
       } else if (key !== 'ignoreSignals') settings[key] = current.map(s => s.toLowerCase().replace(/\.exe$/, ''))
     }
   }

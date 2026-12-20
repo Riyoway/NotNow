@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 const root = fs.mkdtempSync(path.join(os.tmpdir(),'NotNow desktop '))
 after(() => fs.rmSync(root,{recursive:true,force:true,maxRetries:5}))
 process.env.NOTNOW_HOME = root
-const {desktopRequest: send} = await import('../src/desktop-bridge.js')
+const {desktopRequest: send, inspectDetection} = await import('../src/desktop-bridge.js')
 const {buildDesktop} = await import('../src/desktop.js')
 const {config} = await import('../src/config.js')
 const {activity,policy} = await import('../src/activity.js')
@@ -61,6 +61,22 @@ test('exclusions suppress foreground triggers and stale cooldowns while preservi
   assert.deepEqual(policy('browser',activity(state,raw,cfg,1),cfg),[])
   state.dnd={reason:'manual'}
   assert.deepEqual(policy('browser',activity(state,raw,cfg,2),cfg),['dnd'])
+})
+
+test('detection overlay reads live signals without writing protection history',()=>{
+  const state=loadState()
+  writeJson(file('config.json'),{mode:'game-pointer'})
+  writeJson(file('state.json'),state)
+  const before=fs.readFileSync(file('state.json'),'utf8')
+  const actual=inspectDetection(()=>({game:true,fullscreen:false,shell:5,idleMs:2000,pointerInside:true}))
+  assert.equal(actual.protected,true)
+  assert.equal(actual.game,true)
+  assert.equal(actual.pointerInside,true)
+  assert.equal(actual.mode,'game-pointer')
+  assert.deepEqual(actual.reasons,['game'])
+  const moved=inspectDetection(()=>({game:true,fullscreen:false,shell:5,idleMs:2000,pointerInside:false}))
+  assert.equal(moved.protected,false)
+  assert.equal(fs.readFileSync(file('state.json'),'utf8'),before)
 })
 
 test('recent items omit sensitive context and re-use explicit after-activity approvals',()=>{

@@ -56,17 +56,26 @@ internal class Model {
     public bool enabled, autoGames;
     public string mode, language, error;
     public string[] games, excluded, disabled;
+    public ManualGame[] manualGames;
     public Entry[] recent;
+}
+internal class ManualGame {
+    public string id, name;
 }
 internal class AppInfo {
     public bool supported;
-    public string current, detail;
+    public string current, latest, state, detail;
+}
+internal class SkillCheck {
+    public string detail;
+    public int available, current, preserved, missing;
 }
 internal class UpdateResult {
     public AppInfo app;
+    public SkillCheck skillCheck;
     public string error, current, restart;
     public bool changed;
-    public int skills, updated, preserved, missing;
+    public int skills, updated, currentSkills, preserved, missing;
 }
 
 internal static class Bridge {
@@ -74,7 +83,10 @@ internal static class Bridge {
         return Request<Model>(edit,12000);
     }
     public static UpdateResult Updates(string action) {
-        return Request<UpdateResult>(new {action=action},action=="updates"?15000:120000);
+        return Request<UpdateResult>(new {action=action},action=="updates"?45000:120000);
+    }
+    public static DetectionStatus Inspect() {
+        return Request<DetectionStatus>(new {action="inspect"},5000);
     }
     static T Request<T>(object edit,int timeout) {
         var json = new JavaScriptSerializer { MaxJsonLength = 8388608 };
@@ -129,6 +141,18 @@ internal static class Desktop {
             WorkingDirectory = Environment.CurrentDirectory, UseShellExecute = false
         });
     }
+    public static bool OverlayIsOpen() {
+        EventWaitHandle target;
+        if (!EventWaitHandle.TryOpenExisting(prefix + "overlay-close",out target)) return false;
+        target.Dispose();
+        return true;
+    }
+    public static void ToggleOverlay() {
+        if (Signal("overlay-close")) return;
+        Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,"overlay") {
+            WorkingDirectory=Environment.CurrentDirectory, UseShellExecute=false
+        });
+    }
     static void Tray(bool show,bool showUpdates) {
         using (var dispatcher = new Forms.Control())
         using (var icon = Logo())
@@ -136,10 +160,12 @@ internal static class Desktop {
         using (var menu = new Forms.ContextMenuStrip()) {
             dispatcher.CreateControl();
             var open = menu.Items.Add("NotNow",null,delegate { OpenPanel(); });
+            var overlay=menu.Items.Add("Detection overlay",null,delegate { ToggleOverlay(); });
             var exit = menu.Items.Add("Exit",null,delegate { Forms.Application.ExitThread(); });
             menu.Opening += delegate {
                 var labels = Labels.Current();
                 open.Text = labels["open"];
+                overlay.Text=labels[OverlayIsOpen()?"hideOverlay":"showOverlay"];
                 exit.Text = labels["exit"];
             };
             tray.ContextMenuStrip = menu;
@@ -153,6 +179,7 @@ internal static class Desktop {
                 Forms.Application.Run();
                 tray.Visible = false;
                 Signal("close");
+                Signal("overlay-close");
             }
         }
     }
@@ -164,21 +191,32 @@ internal static class Desktop {
             app.Run(panel);
         }
     }
+    static void Overlay() {
+        var app=new System.Windows.Application();
+        var window=new DetectionOverlay();
+        using(Listen("overlay-close",delegate { app.Dispatcher.BeginInvoke((Action)window.Close); })) {
+            app.Run(window);
+        }
+    }
     [STAThread]
     public static void Main(string[] args) {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
         string action = args.Length == 0 ? "tray" : args[0];
-        if (action == "stop") { Signal("quit"); Signal("close"); return; }
+        if (action == "overlay-stop") { Signal("overlay-close"); return; }
+        if (action == "stop") { Signal("quit"); Signal("close"); Signal("overlay-close"); return; }
         if (action == "restart") {
             Signal("quit");
             Signal("close");
+            Signal("overlay-close");
             if (!WaitForClose("tray") || !WaitForClose("window")) return;
         }
         bool panel = action == "panel" || action == "updates";
         bool first;
-        using (var instance = new Mutex(true,prefix + (panel ? "window" : "tray"),out first)) {
+        bool overlay=action=="overlay";
+        using (var instance = new Mutex(true,prefix + (panel ? "window" : overlay?"overlay":"tray"),out first)) {
             if (first) {
                 if (panel) Window(action=="updates");
+                else if (overlay) Overlay();
                 else Tray(action == "gui" || action == "restart",action == "restart");
             } else if (panel || action == "gui") {
                 for (int i=0;i<40 && !Signal(panel ? "raise" : "open");i++) Thread.Sleep(25);

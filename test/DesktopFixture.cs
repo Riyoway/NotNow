@@ -73,7 +73,16 @@ class DesktopFixture {
                 createdAt=1780000000000,source="hook",intent="Run visible Playwright automation",reasons=new[]{"game","fullscreen"}},
                 new Entry {id="000000000002",kind="focus",status="held",agent="Claude Code",
                 createdAt=1780000000000,source="hook",intent="focus via Shell",reasons=new[]{"recent"}}};
-            var window=new Panel(false);
+            bool available=false;
+            var window=new Panel(false,updater:action=>{
+                if (action=="updateSkill") return new UpdateResult {updated=1,currentSkills=1};
+                if (action=="updateApp") return new UpdateResult {current="2345678",changed=true};
+                return new UpdateResult {
+                    app=new AppInfo {supported=true,current="1234567",latest=available?"2345678":"1234567",
+                        state=available?"available":"current"},
+                    skills=2, skillCheck=new SkillCheck {current=available?1:2,available=available?1:0}
+                };
+            });
             var root=(Grid)window.Content;
             window.Bind(data,games,"games");
             Click(window,root,(Button)root.FindName("Updates"));
@@ -113,6 +122,9 @@ class DesktopFixture {
             }
             var rows=(ListBox)root.FindName("Rows");
             var toolbar=(StackPanel)root.FindName("Tools");
+            var power=(CheckBox)root.FindName("Power");
+            if (power.FocusVisualStyle!=null || power.Template.FindName("focus",power)!=null)
+                throw new Exception("Switch still draws a focus frame");
             var search=Find<TextBox>(toolbar);
             var list=rows.ItemsSource;
             Click(window,root,(CheckBox)root.FindName("Power"));
@@ -179,15 +191,41 @@ class DesktopFixture {
             Click(window,root,useProcess);
             if (picker.Visibility!=Visibility.Collapsed || !String.Equals(input.Text,chosen,StringComparison.OrdinalIgnoreCase))
                 throw new Exception("Choosing a process did not fill the process field");
-            if (Bridge.Send(read).excluded.Length!=2) throw new Exception("Selection changed process rules");
-            Click(window,root,Find<Button>(toolbar.Children[1]));
-            if (!Bridge.Send(read).excluded.Contains(chosen.ToLowerInvariant().Replace(".exe","")))
-                throw new Exception("A running process could not be applied to an exclusion rule");
+            var key=chosen.ToLowerInvariant().Replace(".exe","");
+            if (!Bridge.Send(read).games.Contains(key)) throw new Exception("The picker did not add a game directly");
+            Click(window,root,(Button)root.FindName("Games"));
+            Find<TextBox>(toolbar).Text=chosen;
+            root.UpdateLayout();
+            var manual=rows.Items.OfType<GameRow>().Single();
+            if (manual.Name!=chosen || !manual.Active || !manual.Id.StartsWith("manual:"))
+                throw new Exception("The manual game is missing from the library");
+            Click(window,root,Find<CheckBox>(rows));
+            if (!Bridge.Send(read).disabled.Contains(manual.Id) || manual.Active)
+                throw new Exception("The manual library switch did not save");
+            Click(window,root,(Button)root.FindName("Processes"));
+            processBar=(DockPanel)toolbar.Children[0];
+            pickerToggle=(Button)processBar.Children[1];
+            Click(window,root,pickerToggle);
+            runningSearch.Text=chosen;
+            Click(window,root,(Button)root.FindName("RunningExclude"));
+            if (!Bridge.Send(read).excluded.Contains(key) || Bridge.Send(read).games.Contains(key))
+                throw new Exception("The picker did not exclude the process directly");
             Click(window,root,pickerToggle);
             Click(window,root,pickerToggle);
             if (picker.Visibility!=Visibility.Collapsed) throw new Exception("Process picker did not close");
             Click(window,root,(Button)root.FindName("Updates"));
             if(rows.Items.Count!=2) throw new Exception("Update controls unavailable");
+            Func<int,Button> actionButton=index=>Find<Button>((Border)rows.Items[index]);
+            if (actionButton(0).Visibility!=Visibility.Collapsed || actionButton(1).Visibility!=Visibility.Collapsed)
+                throw new Exception("An update action was visible for current builds");
+            available=true;
+            Click(window,root,(Button)root.FindName("Refresh"));
+            if (!actionButton(0).IsEnabled || !actionButton(1).IsEnabled ||
+                actionButton(0).Visibility!=Visibility.Visible || actionButton(1).Visibility!=Visibility.Visible)
+                throw new Exception("Available updates did not expose actions");
+            Click(window,root,actionButton(1));
+            if (actionButton(1).Visibility!=Visibility.Collapsed || actionButton(0).Visibility!=Visibility.Visible)
+                throw new Exception("Updating the Skill did not clear only its own action");
             return 0;
         } catch(Exception e) {
             File.WriteAllText("ui-error.txt",e.ToString());

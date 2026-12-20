@@ -173,36 +173,57 @@ export function managedSkillCount() {
   return readJson(ledger, []).filter(entry => entry.type === 'skill').length
 }
 
+function installedSkill(entry) {
+  if (!Object.hasOwn(adapters,entry.agent) || entry.path !== paths(entry.agent).skillPath)
+    return {state:'preserved'}
+  const stat = fs.lstatSync(entry.path, {throwIfNoEntry:false})
+  if (!stat) return {state:'missing'}
+  if (!stat.isFile() || stat.nlink !== 1) return {state:'preserved'}
+  const content = fs.readFileSync(entry.path)
+  const hash = digest(content)
+  if (hash !== entry.hash && hash !== entry.pendingHash) return {state:'preserved'}
+  return {content, hash}
+}
+
+const skillText = content => content.toString('utf8').replace(/\r\n/g,'\n')
+
+export function checkManagedSkills(content) {
+  const result = {available:0, current:0, preserved:0, missing:0}
+  const target = skillText(content)
+  for (const entry of readJson(ledger, [])) {
+    if (entry.type !== 'skill') continue
+    const installed = installedSkill(entry)
+    const state = installed.state || (skillText(installed.content) === target ? 'current' : 'available')
+    result[state]++
+  }
+  return result
+}
+
 export function updateManagedSkills(content) {
   return locked('install', () => {
     const entries = readJson(ledger, [])
     const hash = digest(content)
+    const target = skillText(content)
     const result = {updated:0, current:0, preserved:0, missing:0}
     for (const entry of entries) {
       if (entry.type !== 'skill') continue
-      if (!Object.hasOwn(adapters,entry.agent) || entry.path !== paths(entry.agent).skillPath) {
-        result.preserved++
-        continue
-      }
-      const stat = fs.lstatSync(entry.path, {throwIfNoEntry:false})
-      if (!stat) { result.missing++; continue }
-      if (!stat.isFile() || stat.nlink !== 1) { result.preserved++; continue }
-      const installed = digest(fs.readFileSync(entry.path))
-      if (installed !== entry.hash && installed !== entry.pendingHash) {
-        result.preserved++
+      const installed = installedSkill(entry)
+      if (installed.state) {
+        result[installed.state]++
         continue
       }
       // If the last update was interrupted, recover ownership from the hash of the file that is present.
-      entry.hash = installed
+      const recovered = Boolean(entry.pendingHash)
+      entry.hash = installed.hash
       delete entry.pendingHash
-      if (installed === hash) {
+      if (skillText(installed.content) === target) {
         result.current++
-        writeJson(ledger, entries)
+        if (recovered) writeJson(ledger, entries)
         continue
       }
       entry.pendingHash = hash
       writeJson(ledger, entries)
-      if (!checkFile(entry.path) || digest(fs.readFileSync(entry.path)) !== installed) {
+      if (!checkFile(entry.path) || digest(fs.readFileSync(entry.path)) !== installed.hash) {
         delete entry.pendingHash
         result.preserved++
         writeJson(ledger, entries)

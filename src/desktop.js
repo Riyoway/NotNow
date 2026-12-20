@@ -9,16 +9,21 @@ import { probeStatus, setup } from './platform.js'
 const source = name => fileURLToPath(new URL('../' + name, import.meta.url))
 const files = [
   'native/GameCatalog.cs','native/Desktop.cs','native/Panel.cs','native/Artwork.cs',
-  'native/Motion.cs','native/ChoiceMenu.cs','native/RunningProcessPicker.cs','native/ProcessImage.cs','native/RunningApp.cs'
+  'native/Motion.cs','native/ChoiceMenu.cs','native/RunningProcessPicker.cs','native/ProcessImage.cs','native/RunningApp.cs',
+  'native/DetectionOverlay.cs'
 ]
 const resources = ['native/Theme.xaml','native/Languages.json','assets/notnow.gif','assets/notnow.ico']
+
+export function desktopPath() {
+  const version = digest([...files, ...resources, 'src/desktop.js'].map(name => digest(fs.readFileSync(source(name)))).join(''))
+  return file('NotNow-' + version.slice(0,12) + '.exe')
+}
 
 export function buildDesktop(extra = []) {
   const net = path.join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319')
   const refs = ['System.Windows.Forms.dll','System.Drawing.dll','System.Web.Extensions.dll',
     'System.Xaml.dll','WPF/PresentationCore.dll','WPF/PresentationFramework.dll','WPF/WindowsBase.dll']
-  const version = digest([...files, ...resources, 'src/desktop.js'].map(name => digest(fs.readFileSync(source(name)))).join(''))
-  const target = file('NotNow-' + version.slice(0,12) + '.exe')
+  const target = desktopPath()
   const receipt = target + '.sha256'
   if (!extra.length && fs.existsSync(target) && fs.existsSync(receipt) &&
       fs.readFileSync(receipt,'utf8') === digest(fs.readFileSync(target))) return target
@@ -48,7 +53,7 @@ export function buildDesktop(extra = []) {
 
 export function prepareDesktop(action) {
   return locked('desktop', () => {
-    if (action !== 'stop' && probeStatus() !== 'ready') setup()
+    if (!['stop','overlay-stop'].includes(action) && probeStatus() !== 'ready') setup()
     return buildDesktop()
   })
 }

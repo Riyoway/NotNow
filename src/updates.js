@@ -11,6 +11,7 @@ const skillURL = 'https://raw.githubusercontent.com/Riyoway/NotNow/main/skills/n
 const checkout = fileURLToPath(new URL('..', import.meta.url))
 const maxSkillBytes = 256 * 1024
 const fullCommit = /^[a-f0-9]{40}$/
+const httpsOnly = ['-c','protocol.allow=never','-c','protocol.https.allow=always','-c','http.followRedirects=false']
 
 export class UpdateError extends Error {
   constructor(code) { super(code); this.code = code }
@@ -43,6 +44,32 @@ export function appInfo(directory = checkout, git = gitAt) {
   catch (error) { return { supported:false, detail:error.code || 'gitFailed' } }
 }
 
+export function checkAppUpdate(directory = checkout, git = gitAt, upstream = official) {
+  const local = appInfo(directory,git)
+  if (!local.supported) return { ...local, state:'unavailable', detail:local.detail || 'appUnsupported' }
+  try {
+    const head = git(directory, ['rev-parse','--verify','HEAD'])
+    const transport = upstream === official ? httpsOnly : []
+    const line = git(directory, [...transport,'ls-remote','--exit-code','--refs',upstream,branch])
+    const [latest, ref] = line.split('\t')
+    if (ref !== branch || !fullCommit.test(latest)) throw new UpdateError('gitFailed')
+    const info = { ...local, current:head.slice(0,7), latest:latest.slice(0,7) }
+    if (head === latest) return { ...info, state:'current' }
+    if (git(directory,['status','--porcelain=v1','-uno','--ignore-submodules=none']))
+      return { ...info, state:'blocked', detail:'dirtyCheckout' }
+    let downloaded = true
+    try { git(directory,['cat-file','-e',latest+'^{commit}']) }
+    catch { downloaded = false }
+    if (downloaded) {
+      try { git(directory,['merge-base','--is-ancestor',head,latest]) }
+      catch { return { ...info, state:'blocked', detail:'divergedCheckout' } }
+    }
+    return { ...info, state:'available' }
+  } catch (error) {
+    return { ...local, state:'unavailable', detail:error.code || 'gitFailed' }
+  }
+}
+
 export function applyAppUpdate(directory = checkout, git = gitAt, upstream = official) {
   if (!sourceInfo(directory, git).supported) throw new UpdateError('appUnsupported')
   const trackedChanges = () => git(directory, ['status','--porcelain=v1','-uno','--ignore-submodules=none'])
@@ -50,9 +77,9 @@ export function applyAppUpdate(directory = checkout, git = gitAt, upstream = off
   const before = git(directory, ['rev-parse','--verify','HEAD'])
   // Use a private ref so a concurrent fetch cannot change the commit selected for this update.
   const ref = 'refs/notnow/update-' + randomUUID()
-  const transport = upstream === official ? ['-c','protocol.allow=never','-c','protocol.https.allow=always'] : []
+  const transport = upstream === official ? httpsOnly : []
   try {
-    git(directory, [...transport,'-c','http.followRedirects=false','fetch','--no-tags','--no-recurse-submodules',
+    git(directory, [...transport,'fetch','--no-tags','--no-recurse-submodules',
       '--no-write-fetch-head',upstream,branch + ':' + ref],35000)
     const fetched = git(directory, ['rev-parse','--verify',ref + '^{commit}'])
     if (!fullCommit.test(fetched)) throw new UpdateError('gitFailed')

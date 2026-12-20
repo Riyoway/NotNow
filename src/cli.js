@@ -13,6 +13,7 @@ const help = [
   '  notnow setup                       Prepare the local activity probe',
   '  notnow gui                         Open Windows controls and show the tray icon',
   '  notnow tray [stop]                 Start or stop the Windows tray icon',
+  '  notnow overlay [stop]              Start or stop the Windows detection overlay',
   '  notnow install [--agents LIST]     Auto-detect or specify --agents "codex,claude"',
   '  notnow doctor | status | config    Inspect integrations, activity or settings',
   '  notnow enable | disable            Switch protection on or off',
@@ -77,10 +78,11 @@ function doctor() {
 export function run(command, args) {
   if (['help','--help','-h'].includes(command)) return help
   if (command === 'doctor') return doctor()
-  if (command === 'tray' || command === 'gui') {
-    const stop = command === 'tray' && args[0] === 'stop'
+  if (['tray','gui','overlay'].includes(command)) {
+    const stop = command !== 'gui' && args[0] === 'stop'
     parse(args, stop ? 1 : 0)
-    return import('./desktop.js').then(({desktop}) => desktop(stop ? 'stop' : command))
+    const action = stop ? command === 'overlay' ? 'overlay-stop' : 'stop' : command
+    return import('./desktop.js').then(({desktop}) => desktop(action))
   }
   if (command === 'mode') {
     const [mode] = parse(args, 1)

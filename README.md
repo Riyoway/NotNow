@@ -44,7 +44,11 @@ notnow doctor
 
 Run `notnow gui` to open settings and add the NotNow icon beside the Windows clock. For the icon alone, run `notnow tray`. Windows may put the icon in the hidden icons menu. Left-click to open settings. Closing the window releases the interface and leaves the tray icon available for this session. Right-click to quit or run `notnow tray stop` before updating or uninstalling. Protection works independently of the tray.
 
-Open **Updates** to update the app from the official GitHub checkout on `main`. The app rebuilds and reopens after a successful update. **Update Skills** refreshes NotNow-managed copies from GitHub and preserves locally edited copies. Skills installed through a separate manager remain that manager's responsibility.
+Open **Updates** to check the app and managed Skills against GitHub. Update actions appear only when there is something to apply. The app rebuilds and reopens after a successful update. **Update Skills** refreshes NotNow-managed copies from GitHub and preserves locally edited copies. Skills installed through a separate manager remain that manager's responsibility.
+
+In **Processes → Running processes**, choose **Add game** or **Exclude** to save a rule immediately. Added processes appear in **Games** by executable name.
+
+Use **Test detection** or `notnow overlay` to show live detection without taking focus or writing detection history. The same button or `notnow overlay stop` closes it.
 
 * The sidebar controls protection, detection mode and language. Settings are saved locally. The interface supports English, Japanese, Korean and Simplified Chinese.
 * **Games** lists local Steam and Epic installations. Toggle individual titles or select and clear all matches in the current search. Missing icons fall back to an initial.

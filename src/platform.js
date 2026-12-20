@@ -5,6 +5,7 @@ import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { digest, ensure, file, home, readJson, writeJson } from './store.js'
+import { manualGameId } from './config.js'
 
 const source = fileURLToPath(new URL('../native/Probe.cs', import.meta.url))
 const catalog = fileURLToPath(new URL('../native/GameCatalog.cs', import.meta.url))
@@ -54,9 +55,11 @@ export function sample(settings, pressure = false, inventory = false) {
   const status = probeStatus()
   if (status !== 'ready') return { unavailable: status }
   const { games, meetingApps, broadcastApps, mode, autoGames, excludedProcesses, disabledGames } = settings
+  const disabled = new Set(disabledGames)
+  const exclusions = [...excludedProcesses, ...games.filter(name=>disabled.has(manualGameId(name)))]
   const r = spawnSync(exe, [], { ...options, cwd: home, timeout: 2500,
     input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory,
-      excludedProcesses, disabledGames }) })
+      excludedProcesses:exclusions, disabledGames:disabledGames.filter(id=>!id.startsWith('manual:')) }) })
   if (r.status !== 0) return { unavailable: r.error?.code || 'probe failed' }
   try {
     const raw = JSON.parse(r.stdout)
