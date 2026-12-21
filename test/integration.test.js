@@ -66,6 +66,21 @@ test('Windows install can prepare the detector before any agent is installed', {
   assert.equal(fs.existsSync(path.join(env.NOTNOW_HOME,'probe.exe')),true)
 })
 
+test('Windows desktop setup leaves detected agents untouched until GUI confirmation', {skip:platform!=='windows'}, () => {
+  const isolated=path.join(root,'desktop-setup')
+  const env={...process.env, NOTNOW_HOME:path.join(isolated,'state'), NOTNOW_AGENT_HOME:path.join(isolated,'profile')}
+  const codex=path.join(env.NOTNOW_AGENT_HOME,'.codex')
+  fs.mkdirSync(codex,{recursive:true})
+  const result=invoke(['setup-desktop','--json'],undefined,env)
+  assert.equal(result.status,0,result.stderr)
+  const output=JSON.parse(result.stdout)
+  assert.equal(output.agentPicker,true)
+  assert.equal(output.desktop.startup,true)
+  assert.equal(output.desktop.shortcut,true)
+  assert.equal(fs.existsSync(path.join(codex,'hooks.json')),false)
+  assert.equal(fs.existsSync(path.join(env.NOTNOW_AGENT_HOME,'.agents')),false)
+})
+
 test('Windows setup keeps ordinary samples identity-free and can identify the foreground for the overlay',
   {skip:platform!=='windows'}, t => {
   assert.equal(setup(),'ready')

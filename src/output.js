@@ -128,20 +128,23 @@ export function summaryLines(command, r, { color=false, columns=80 } = {}) {
     case 'setup':
       lines.push('',brand(' NotNow ') + '  ' + probe(r.probe),dim('└') + '  ' + clean(r.home))
       break
-    case 'bootstrap': case 'install':
-      lines.push(cyan('◇') + '  ' + bold(list(r.agents.map(agentName))) + sep +
-        (r.added.length ? green(r.added.length + ' files updated') : dim('No changes')))
-      if (r.probe !== 'ready') lines.push(probe(r.probe))
+    case 'bootstrap': case 'setup-desktop': case 'install':
+      if (!r.agentPicker) {
+        lines.push(cyan('◇') + '  ' + bold(list(r.agents.map(agentName))) + sep +
+          (r.added.length ? green(r.added.length + ' files updated') : dim('No changes')))
+        if (r.probe !== 'ready') lines.push(probe(r.probe))
+        if (!r.agents.length) note(r.next)
+        for (const path of r.preserved) note('Preserved: ' + path)
+      }
       if (r.checkout) row('Checkout',clean(r.checkout))
-      if (!r.agents.length) note(r.next)
-      for (const path of r.preserved) note('Preserved: ' + path)
       if (r.desktop) {
         row('Windows',field('Startup',r.desktop.startup?'on':'off') + sep +
           field('Desktop shortcut',r.desktop.shortcut?'on':'off'))
         if (r.desktop.opened) row('GUI',green('Opened'))
         for (const warning of r.desktop.warnings) note(warning)
       }
-      if (r.added.length) next('Restart clients and review their hooks.' +
+      if (r.agentPicker) next('Choose your agents in the NotNow window.')
+      else if (r.added.length) next('Restart clients and review their hooks.' +
         (r.agents.includes('codex') ? ' In Codex, open ' + cyan('/hooks') + '.' : ''))
       break
     case 'uninstall':

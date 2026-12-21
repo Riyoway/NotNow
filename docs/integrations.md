@@ -1,6 +1,6 @@
 # Integrations and interoperability
 
-Use a stable checkout and a trusted user profile. `notnow install` imports the CLI's current absolute Node, script and state paths into hook commands. The installer writes one skill to each distinct target. It leaves an existing skill directory untouched. Inspect the files and review client trust after installation. If moving or replacing the checkout, uninstall first, then set up and install again.
+Choose clients on the Windows **Agents** page. The installer records the absolute Node, script and state paths in hook commands and writes one Skill to each distinct target. Existing Skill directories are preserved. Inspect the files and review client trust after installation. Advanced command examples use the local runtime, as shown in the [README](../README.md#advanced-commands). If moving or replacing the checkout, uninstall first, then set up and install again.
 
 ## Adapter map
 
@@ -45,9 +45,9 @@ node ./bin/notnow.js install --agents "codex,claude"
 
 ## Removal and recovery
 
-The Windows one-command installer links the CLI to the official Git checkout. A new checkout lives at `%USERPROFILE%\.notnow\app` by default. The installer reuses a valid existing checkout when it can. Both the CLI and GUI updates use that stable path.
+The one-command installer keeps the Windows app and the runtime entry point in a stable official Git checkout. A new checkout lives at `%USERPROFILE%\.notnow\app` by default. The installer reuses a valid existing checkout when it can. The GUI handles updates from that location.
 
-Run `notnow uninstall` in each profile before removing the checkout or running `npm uninstall --global notnow-agents`. Restart clients. If you used an external skill installer, remove that copy separately with the same tool. Review the list of preserved files. Modified groups or skills survive and may require manual removal. The shared data directory is retained to avoid losing work or breaking another environment. Delete it manually only after all profiles have been disconnected and outstanding items reviewed.
+Run `notnow uninstall` in each profile before removing the checkout. If you manually installed the global npm package earlier, remove it afterward with `npm uninstall --global notnow-agents`. Restart clients. Remove any externally installed Skill copy with its original tool. Review the list of preserved files. Modified groups or skills survive and may require manual removal. The shared data directory is retained. Delete it manually only after all profiles have been disconnected and outstanding items reviewed.
 
 * The installer expects strict JSON and merges registered arrays only. Formatting may change. It rejects malformed files, duplicate keys, unsafe large numbers, linked configuration files and incompatible hook shapes. Avoid simultaneous external edits. A failure during a multi-file install can leave completed entries in place. Rerun or uninstall using the same profile.
 * `NOTNOW_HOME` selects an absolute private data directory. `NOTNOW_AGENT_HOME` redirects integration writes to a test profile, suppressing PATH detection and host-specific directory overrides. Keep both paths stable. Do not point them at untrusted repositories or shared writable directories.

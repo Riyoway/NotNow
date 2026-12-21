@@ -48,7 +48,7 @@ export function desktopSettings(request) {
   })
 }
 
-export async function finishDesktopInstall({launch=true} = {}) {
+export async function finishDesktopInstall({launch=true, agentPicker=false} = {}) {
   const details = { startup:false, shortcut:false, opened:false, warnings:[] }
   try {
     const executable = prepareDesktop('gui')
@@ -62,12 +62,13 @@ export async function finishDesktopInstall({launch=true} = {}) {
     } catch {
       details.warnings.push('Could not register Windows shortcuts.')
     }
-    if (launch && current.openAfterInstall) {
-      await desktop('gui-restart')
+    if (launch && (agentPicker || current.openAfterInstall)) {
+      await desktop(agentPicker?'gui-setup':'gui-restart')
       details.opened = true
     }
   } catch {
-    details.warnings.push('Could not start Windows controls. Try notnow gui.')
+    if (agentPicker) throw Error('Could not start the NotNow setup window.')
+    details.warnings.push('Could not start Windows controls. Open NotNow again from the desktop or tray.')
   }
   return details
 }

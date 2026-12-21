@@ -3,7 +3,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { file, home, locked, readJson } from './store.js'
-import { appInfo, gitAt, official } from './updates.js'
+import { appInfo, applyAppUpdate, gitAt, official } from './updates.js'
 
 function sourceCheckout() {
   const target = file('app')
@@ -28,16 +28,6 @@ function sourceCheckout() {
   return target
 }
 
-function npmScript() {
-  const launch = process.env.npm_execpath
-  const candidates = [
-    launch && path.isAbsolute(launch) && /^(npm|npx)-cli\.js$/i.test(path.basename(launch))
-      ? path.join(path.dirname(launch),'npm-cli.js') : null,
-    path.join(path.dirname(process.execPath),'node_modules','npm','bin','npm-cli.js')
-  ]
-  return candidates.find(p=>p && fs.existsSync(p))
-}
-
 function runNode(args, directory, timeout) {
   const r = spawnSync(process.execPath,args,{
     cwd:directory, windowsHide:true, encoding:'utf8', timeout, maxBuffer:1024 * 1024
@@ -48,8 +38,6 @@ function runNode(args, directory, timeout) {
 
 export function bootstrap(args) {
   if (process.platform !== 'win32') throw Error('NotNow requires Windows Node.js for one-command setup.')
-  const npm = npmScript()
-  if (!npm) throw Error('npm was not found. Use the npx command in the README.')
   return locked('bootstrap', () => {
     let checkout
     try { checkout = sourceCheckout() }
@@ -58,13 +46,11 @@ export function bootstrap(args) {
       if (error.code === 'gitFailed') throw Error('Git could not read or download NotNow. Check your connection and run setup again.')
       throw error
     }
-    try {
-      // Link the maintained checkout so the CLI, hooks and GUI updater use stable files.
-      runNode([npm,'install','--global','--no-install-links','--offline','--no-fund','--no-audit',checkout],checkout,90000)
-    } catch (error) {
-      throw Error('Could not register the NotNow CLI with npm. '+error.message)
+    if (!fs.existsSync(path.join(checkout,'native','AgentSetup.cs'))) {
+      try { locked('updates', () => applyAppUpdate(checkout)) }
+      catch (error) { throw Error('Could not update the existing NotNow checkout for GUI setup. '+error.code) }
     }
-    const output = runNode([path.join(checkout,'bin','notnow.js'),'install',...args,'--json'],checkout,120000)
+    const output = runNode([path.join(checkout,'bin','notnow.js'),args.length ? 'install' : 'setup-desktop',...args,'--json'],checkout,120000)
     return {...JSON.parse(output),checkout}
   })
 }

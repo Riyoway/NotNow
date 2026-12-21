@@ -8,7 +8,7 @@
 
 <p align="center"><strong>AI 智能体也该知道什么时候不打扰你。</strong></p>
 
-NotNow 包含本地命令行工具（CLI）、工具调用前运行的钩子和英文版 [Agent Skill](skills/notnow/SKILL.md)。智能体可以暂缓打开浏览器窗口、模拟键盘输入、截取桌面或执行高负载构建，同时继续编辑代码和运行小型测试。
+NotNow 是一款 Windows 托盘应用，提供工具调用前的钩子和英文版 [Agent Skill](skills/notnow/SKILL.md)。智能体可以暂缓打开浏览器窗口、模拟键盘输入、截取桌面或执行高负载构建，同时继续编辑代码和运行小型测试。
 
 例如，当你全屏玩游戏时，受支持的钩子可以拦截会弹出浏览器窗口的 Playwright 测试，将其记入待处理列表，并建议改用无头模式。退出游戏后，测试不会自动启动。是否继续由你决定。
 
@@ -19,26 +19,24 @@ NotNow 包含本地命令行工具（CLI）、工具调用前运行的钩子和�
 在 PowerShell 中运行下面一条命令即可安装。需要 64 位 Windows 10 或 11、.NET Framework 4.8、Node.js 20.10 或更高版本，以及 Git for Windows。
 
 ```powershell
-npx -y -p github:Riyoway/NotNow notnow bootstrap
+npx -y github:Riyoway/NotNow
 ```
 
-安装程序会下载官方仓库、注册 `notnow` 命令、准备 Windows 检测程序，并配置检测到的智能体。它会根据偏好设置打开图形界面并创建 Windows 快捷方式。新安装将仓库保存在 `%USERPROFILE%\.notnow\app`，可直接从图形界面更新。
+应用准备就绪后会打开 **智能体** 页面。勾选需要集成的客户端，点击 **安装所选集成**。使用 **选择已检测项** 可一次选中电脑上已发现的客户端。以后也可以回到同一页面添加客户端。
 
-* 添加 `--agents "codex,claude"` 可指定智能体。本次无需打开图形界面时可添加 `--no-launch`。
-* 重启智能体。在 Codex 中，通过 `/hooks` 查看并信任 NotNow 命令。运行 `notnow doctor` 查看安装状态。
-* 如果已克隆仓库，可在对应目录运行 `node .\bin\notnow.js bootstrap`。
+重启所选客户端。在 Codex 的 `/hooks` 中查看并信任 NotNow 命令。新安装的应用保存在 `%USERPROFILE%\.notnow\app`。
 
 ### Windows 通知区域与设置
 
-运行 `notnow gui` 打开设置，并在 Windows 时钟旁显示 NotNow 图标。仅显示图标时使用 `notnow tray`。图标可能位于隐藏图标菜单中。左键单击即可打开设置。关闭窗口后，设置进程会退出，托盘图标会保留到本次会话结束。更新或卸载前，请右键退出或运行 `notnow tray stop`。默认的 Windows 配置下，退出托盘会暂停保护，再次启动托盘后恢复。
+通过桌面快捷方式或 Windows 时钟旁的图标打开 NotNow。图标也可能位于隐藏图标菜单中。关闭窗口后，托盘图标仍可使用。默认情况下，从图标的右键菜单退出时会暂停保护，重新启动后恢复。
 
-Windows 上运行 `notnow install` 后会打开图形界面、创建桌面快捷方式，并设置登录时启动托盘。可通过齿轮 **设置** 调整这些行为和退出托盘后的保护。使用 `--no-launch` 可跳过本次打开，使用 `--no-desktop` 可仅安装集成。
+安装时会创建桌面快捷方式，并设置登录 Windows 时启动托盘。通过齿轮 **设置** 可调整这两项以及退出托盘后的保护行为。
 
 在左侧的 **更新** 页面可与 GitHub 比较，有可应用的更新时才显示按钮。更新成功后会重新构建并打开应用。**更新 Skill** 适用于由 NotNow 管理的副本，并保留手动编辑的文件。通过其他管理工具安装的 Skill 请使用原工具更新。
 
 在 **进程 → 运行中的进程** 中选择 **添加游戏** 或 **排除** 即可保存。添加的进程会在 **游戏** 中以 exe 文件名显示。
 
-选择 **检测测试** 或运行 `notnow overlay` 即可显示实时检测状态，不抢占焦点，也不写入检测历史。再次点击按钮或运行 `notnow overlay stop` 可关闭。
+点击 **检测测试** 可开启或关闭实时检测显示，无需切换焦点，也不会写入检测历史。
 
 * 在左侧切换保护开关、检测模式和语言（英语、日语、韩语、简体中文）。设置保存在本机。
 * **游戏**列出本地安装的 Steam 和 Epic 游戏，可逐个切换。搜索时，全选和取消全选仅作用于当前搜索结果。无法获取图标时显示名称首字符。
@@ -61,30 +59,32 @@ Windows 上运行 `notnow install` 后会打开图形界面、创建桌面快捷
 
 ### 安装 Windows 专用 Skill
 
-在 Windows 上安装 NotNow CLI 后，运行下方命令安装通用 Skill，无需为各智能体注册钩子。
-
-```powershell
-notnow install --agents universal
-```
+在 **智能体** 页面选择 **共享 Skill**，即可单独安装兼容客户端可用的 Skill。
 
 npm 会阻止在 Windows 以外的目标平台安装。为了引导用户使用带平台检查的 NotNow 安装程序，该 Skill 不会出现在第三方安装工具的默认搜索结果中。WSL 可连接 [Windows 检测程序](docs/integrations.md#windows-and-wsl)。
 
 ## 仅在游戏或全屏时启用保护
 
-更新后，请在 Windows 上运行 `notnow setup` 重新编译检测程序。`notnow games` 只显示 Steam 和 Epic 的安装目录数量，不列出游戏名称。选择一种模式后，运行 `notnow status` 查看状态。
+在侧栏选择检测模式。使用 **检测测试** 查看当前检测到的信号。
 
-| 命令 | 自动保护的触发条件 |
+| 检测模式 | 自动保护的触发条件 |
 | --- | --- |
-| `notnow mode game` | 已识别的游戏位于前台，包括窗口模式 |
-| `notnow mode fullscreen` | 前台应用占满整个显示器，包括无边框全屏 |
-| `notnow mode game-or-fullscreen` | 满足以上任一条件 |
-| `notnow mode game-pointer` | 已识别的游戏位于前台，且鼠标指针位于该游戏窗口上 |
-| `notnow mode game-running` | 已注册的 exe 或识别到的 Steam、Epic 游戏在当前 Windows 会话中运行，包括最小化时 |
-| `notnow mode all` | 检测运行中的游戏、媒体播放、通话和近期输入等所有默认信号 |
+| 游戏位于前台 | 已识别的游戏位于前台，包括窗口模式 |
+| 仅全屏 | 前台应用占满整个显示器，包括无边框全屏 |
+| 游戏或全屏 | 满足以上任一条件 |
+| 游戏内指针 | 已识别的游戏位于前台，且鼠标指针位于该游戏窗口上 |
+| 游戏运行中 | 已注册的 exe 或识别到的 Steam、Epic 游戏在当前 Windows 会话中运行，包括最小化时 |
+| 所有信号 | 检测运行中的游戏、媒体播放、通话和近期输入等所有默认信号 |
 
 所选模式会保存。手动保护、检测失败时的保护以及默认 30 秒的解除缓冲期仍然生效。启动器中也可能包含非游戏软件。可在 `games` 中补充未识别游戏的可执行文件名。若只想匹配手动添加的项目，请将 `autoGames` 设为 false。
 
-## 常用命令
+## 高级命令
+
+如果要使用下列命令，可通过默认安装路径在当前 PowerShell 会话中定义 `notnow`。如果安装在其他文件夹，请指定其中的 `bin\notnow.js`。
+
+```powershell
+function notnow { node "$env:USERPROFILE\.notnow\app\bin\notnow.js" @args }
+```
 
 终端默认显示摘要。使用 `notnow doctor --json` 查看完整信息。管道和重定向默认输出 JSON，添加 `--text` 可保留摘要。钩子始终返回 JSON。 如需关闭终端颜色，请添加 `--no-color` 或设置环境变量 `NO_COLOR=1`。
 

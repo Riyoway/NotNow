@@ -66,6 +66,14 @@ internal class DesktopPreferences {
     public bool startWithWindows, desktopShortcut, openAfterInstall, requireTray, startupConflict, desktopConflict;
     public string error;
 }
+internal class AgentIntegration {
+    public string agent, hook;
+    public bool detected, skill;
+}
+internal class AgentSetupResult {
+    public AgentIntegration[] agents;
+    public string error, detail;
+}
 internal class AppInfo {
     public bool supported;
     public string current, latest, state, detail;
@@ -94,6 +102,9 @@ internal static class Bridge {
     }
     public static DesktopPreferences Preferences(object edit) {
         return Request<DesktopPreferences>(edit,45000);
+    }
+    public static AgentSetupResult Agents(string[] selected) {
+        return Request<AgentSetupResult>(new {action=selected==null?"agents":"installAgents",agents=selected},45000);
     }
     static T Request<T>(object edit,int timeout) {
         var json = new JavaScriptSerializer { MaxJsonLength = 8388608 };
@@ -159,7 +170,7 @@ internal static class Desktop {
             WorkingDirectory=Environment.CurrentDirectory, UseShellExecute=false
         });
     }
-    static void Tray(bool show,bool showUpdates) {
+    static void Tray(string initialPage) {
         using (var dispatcher = new Forms.Control())
         using (var icon = Logo())
         using (var tray = new Forms.NotifyIcon { Icon=icon, Text="NotNow" })
@@ -182,7 +193,7 @@ internal static class Desktop {
             using (Listen("quit",delegate { dispatcher.BeginInvoke((Action)Forms.Application.ExitThread); })) {
                 tray.Visible = true;
                 using (TrayPresence.Publish()) {
-                    if (show) OpenPanel(showUpdates?"updates":"panel");
+                    if (initialPage!=null) OpenPanel(initialPage);
                     Forms.Application.Run();
                     tray.Visible = false;
                 }
@@ -191,9 +202,9 @@ internal static class Desktop {
             }
         }
     }
-    static void Window(bool showUpdates) {
+    static void Window(string initialPage) {
         var app = new System.Windows.Application();
-        var panel = new Panel(initialPage:showUpdates?"updates":"games");
+        var panel = new Panel(initialPage:initialPage);
         using (Listen("raise",delegate { app.Dispatcher.BeginInvoke((Action)panel.Raise); }))
         using (Listen("close",delegate { app.Dispatcher.BeginInvoke((Action)panel.Close); })) {
             app.Run(panel);
@@ -226,20 +237,21 @@ internal static class Desktop {
             if (!WaitForClose("tray") || !WaitForClose("window") || !WaitForClose("overlay")) Environment.ExitCode=1;
             return;
         }
-        if (action == "restart" || action == "gui-restart") {
+        if (action == "restart" || action == "gui-restart" || action == "gui-setup") {
             Signal("quit");
             Signal("close");
             Signal("overlay-close");
             if (!WaitForClose("tray") || !WaitForClose("window")) return;
         }
-        bool panel = action == "panel" || action == "updates";
+        bool panel = action == "panel" || action == "updates" || action == "agents";
         bool first;
         bool overlay=action=="overlay";
         using (var instance = new Mutex(true,prefix + (panel ? "window" : overlay?"overlay":"tray"),out first)) {
             if (first) {
-                if (panel) Window(action=="updates");
+                if (panel) Window(action=="panel"?"games":action);
                 else if (overlay) Overlay();
-                else Tray(action == "gui" || action == "restart" || action == "gui-restart",action == "restart");
+                else Tray(action=="gui-setup"?"agents":action=="restart"?"updates":
+                    action=="gui" || action=="gui-restart"?"panel":null);
             } else if (panel || action == "gui") {
                 for (int i=0;i<40 && !Signal(panel ? "raise" : "open");i++) Thread.Sleep(25);
             }

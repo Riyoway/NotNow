@@ -10,6 +10,7 @@ import { desktopPath } from './desktop.js'
 import { desktopSettings } from './desktop-shell.js'
 import { sample } from './platform.js'
 import { activity } from './activity.js'
+import { install, inventory } from './install.js'
 import path from 'node:path'
 
 function changeProcess(settings, name, rule) {
@@ -66,6 +67,18 @@ function changeConfig(request) {
 export function desktopRequest(request) {
   if (request.action === 'inspect') return inspectDetection()
   if (request.action === 'desktopSettings' || request.action === 'desktopPreference') return desktopSettings(request)
+  if (request.action === 'agents' || request.action === 'installAgents') {
+    try {
+      if (request.action === 'installAgents') {
+        if (!Array.isArray(request.agents) || !request.agents.length ||
+            request.agents.some(agent=>typeof agent !== 'string')) throw Error('Choose at least one supported agent.')
+        install(request.agents)
+      }
+      return { agents:inventory({includeUniversal:true}) }
+    } catch (error) {
+      return { error:'agentSetupFailed', detail:error.message }
+    }
+  }
   const stateAction = ['enable','hold','resume'].includes(request.action)
   const cfg = stateAction ? config() : changeConfig(request)
   return transaction(state => {

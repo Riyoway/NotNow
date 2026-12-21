@@ -104,8 +104,9 @@ class DesktopFixture {
             Click(window,root,(Button)root.FindName("Updates"));
             foreach (var language in new[]{"en","ja","ko","zh-CN"}) {
                 data.language=language;
-                foreach (var page in new[]{"games","processes","history","updates","settings"}) {
+                foreach (var page in new[]{"games","processes","history","agents","updates","settings"}) {
                     window.Bind(data,games,page);
+                    WaitForIdle(window,root);
                     int width=language=="ko"?760:880;
                     int height=language=="ko"?500:615;
                     root.Measure(new Size(width,height));
@@ -245,6 +246,25 @@ class DesktopFixture {
             Click(window,root,(Button)root.FindName("Settings"));
             if (rows.Items.Count!=4 || !Find<CheckBox>((Border)rows.Items[0]).IsEnabled)
                 throw new Exception("Desktop settings controls are unavailable");
+            string profile=Environment.GetEnvironmentVariable("NOTNOW_AGENT_HOME");
+            var codex=Path.Combine(profile,".codex","hooks.json");
+            var claude=Path.Combine(profile,".claude","settings.json");
+            Click(window,root,(Button)root.FindName("Agents"));
+            Click(window,root,(Button)root.FindName("Refresh"));
+            var controls=(DockPanel)toolbar.Children[0];
+            var install=(Button)controls.Children[0];
+            if (install.IsEnabled || File.Exists(codex) || File.Exists(claude))
+                throw new Exception("Entering setup changed agent integrations");
+            var codexChoice=rows.Items.Cast<Border>().Select(row=>row.Child).OfType<CheckBox>().Single(check=>
+                System.Windows.Automation.AutomationProperties.GetName(check).StartsWith("Codex,"));
+            Click(window,root,codexChoice);
+            if (!install.IsEnabled || File.Exists(codex) || File.Exists(claude))
+                throw new Exception("Choosing an agent should only stage that selection");
+            Click(window,root,install);
+            if (!File.Exists(codex) || File.Exists(claude) || install.IsEnabled)
+                throw new Exception("Setup did not install only the selected agent");
+            if (Bridge.Agents(null).agents.Single(agent=>agent.agent=="codex").hook!="configured")
+                throw new Exception("The installed integration was not reported");
             return 0;
         } catch(Exception e) {
             File.WriteAllText("ui-error.txt",e.ToString());

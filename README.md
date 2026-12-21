@@ -8,7 +8,7 @@
 
 <p align="center"><strong>AI agents should know when to leave you alone.</strong></p>
 
-NotNow is a local CLI, a set of pre-tool hooks and an English [Agent Skill](skills/notnow/SKILL.md). It lets an agent keep editing code or running small tests while deferring a visible browser, keyboard input, a desktop screenshot or a heavy build.
+NotNow is a Windows tray app with pre-tool hooks and an English [Agent Skill](skills/notnow/SKILL.md). It lets an agent keep editing code or running small tests while deferring a visible browser, keyboard input, a desktop screenshot or a heavy build.
 
 For example, during a fullscreen game, a supported hook can deny a headed Playwright test, save a reviewable operation and suggest a headless run. Closing the game never executes the postponed test. You decide whether to return to it.
 
@@ -19,26 +19,24 @@ For example, during a fullscreen game, a supported hook can deny a headed Playwr
 Install with one command in PowerShell. Requires x64 Windows 10 or 11 with .NET Framework 4.8, Node.js 20.10 or later, and Git for Windows.
 
 ```powershell
-npx -y -p github:Riyoway/NotNow notnow bootstrap
+npx -y github:Riyoway/NotNow
 ```
 
-This downloads the official checkout, registers the `notnow` CLI, prepares the Windows detector, and configures detected agents. The installer opens the GUI and sets up Windows shortcuts using your preferences. Fresh installations keep the checkout in `%USERPROFILE%\.notnow\app` so the GUI can update it.
+The installer opens **Agents** after preparing the app. Check the clients you want and click **Install selected**. Use **Select detected** to check clients found on your PC. You can return to this page anytime to add another client.
 
-* Add `--agents "codex,claude"` to select specific agents. Use `--no-launch` to skip opening the GUI this time.
-* Restart your agents. In Codex, open `/hooks` and review and trust the NotNow commands. Run `notnow doctor` to check the installation.
-* If you are already using a checkout, run `node .\bin\notnow.js bootstrap` from it.
+Restart the selected clients. In Codex, open `/hooks` to review and trust the NotNow commands. Fresh installations keep the app in `%USERPROFILE%\.notnow\app`.
 
 ### Windows tray and settings
 
-Run `notnow gui` to open settings and add the NotNow icon beside the Windows clock. For the icon alone, run `notnow tray`. Windows may put the icon in the hidden icons menu. Left-click to open settings. Closing the window releases the interface and leaves the tray icon available for this session. Right-click to quit or run `notnow tray stop` before updating or uninstalling. With the default Windows desktop setup, exiting the tray pauses protection until it starts again.
+Open NotNow from the desktop shortcut or click its icon beside the Windows clock. Windows may put it in the hidden icons menu. Closing the window leaves the tray icon available for this session. By default, quitting from the tray icon's context menu pauses protection until you start NotNow again.
 
-After `notnow install`, the Windows GUI opens, a NotNow desktop shortcut is created, and the tray is registered to start at sign-in. The **Settings** gear controls those behaviors and whether protection pauses when the tray closes. Use `--no-launch` to skip opening this time or `--no-desktop` for an integrations-only install.
+Setup creates a desktop shortcut and registers the tray to start at sign-in. The **Settings** gear controls both behaviors and whether protection pauses when the tray closes.
 
 Open **Updates** to check the app and managed Skills against GitHub. Update actions appear only when there is something to apply. The app rebuilds and reopens after a successful update. **Update Skills** refreshes NotNow-managed copies from GitHub and preserves locally edited copies. Skills installed through a separate manager remain that manager's responsibility.
 
 In **Processes → Running processes**, choose **Add game** or **Exclude** to save a rule immediately. Added processes appear in **Games** by executable name.
 
-Use **Test detection** or `notnow overlay` to show live detection without taking focus or writing detection history. The same button or `notnow overlay stop` closes it.
+Use **Test detection** to show or hide live detection without taking focus or writing detection history.
 
 * The sidebar controls protection, detection mode and language. Settings are saved locally. The interface supports English, Japanese, Korean and Simplified Chinese.
 * **Games** lists local Steam and Epic installations. Toggle individual titles or select and clear all matches in the current search. Missing icons fall back to an initial.
@@ -61,30 +59,32 @@ No guarantee extends to clients that skip hooks, to every editor extension or to
 
 ### Install the Windows Skill
 
-After installing the NotNow CLI on Windows, run this command to install the shared Skill without agent-specific hooks.
-
-```powershell
-notnow install --agents universal
-```
+Select **Shared Skill** on the **Agents** page to install the Skill for compatible readers. This option installs the Skill by itself.
 
 The npm installer blocks other OS targets. The Skill is hidden from default third-party discovery so users go through NotNow’s platform check. Windows users can also connect a WSL session to the [Windows detector](docs/integrations.md#windows-and-wsl).
 
 ## Game and fullscreen protection
 
-After updating, run `notnow setup` on Windows to rebuild the detector. Run `notnow games` to count Steam and Epic install folders without listing titles. Choose one mode and check it with `notnow status`.
+Choose a detection mode in the sidebar. **Test detection** shows which signals are currently active.
 
-| Command | Start automatic protection when… |
+| Mode | Start automatic protection when… |
 | --- | --- |
-| `notnow mode game` | A recognized game is in the foreground, including windowed games |
-| `notnow mode fullscreen` | A foreground app fills the monitor, including borderless apps |
-| `notnow mode game-or-fullscreen` | Either condition holds |
-| `notnow mode game-pointer` | A recognized game is in the foreground **and** the pointer is over that window |
-| `notnow mode game-running` | A registered executable or a recognized Steam or Epic game is running in this session, including when minimized |
-| `notnow mode all` | Use all default signals, including running games, media, calls and recent input |
+| Foreground game | A recognized game is in the foreground, including windowed games |
+| Fullscreen | A foreground app fills the monitor, including borderless apps |
+| Game or fullscreen | Either condition holds |
+| Pointer in game | A recognized game is in the foreground **and** the pointer is over that window |
+| Game running | A registered executable or a recognized Steam or Epic game is running in this session, including when minimized |
+| All signals | Use all default signals, including running games, media, calls and recent input |
 
 The mode persists. Manual DND, missing-signal safeguards and the default 30-second cooldown still apply. A launcher may include non-game software. Add unrecognized executable names to `games` or set `autoGames` to false for manual matching.
 
-## Everyday controls
+## Advanced commands
+
+The app uses a local runtime. For the command examples below, you can define `notnow` for the current PowerShell session using the standard installation path. For a different checkout, use its `bin\notnow.js` path.
+
+```powershell
+function notnow { node "$env:USERPROFILE\.notnow\app\bin\notnow.js" @args }
+```
 
 Terminal commands show short summaries. Use `notnow doctor --json` for full details. Pipes and redirects default to JSON. Use `--text` to keep the summary. Hooks always return JSON. Use `--no-color` or set `NO_COLOR=1` to disable terminal colors.
 

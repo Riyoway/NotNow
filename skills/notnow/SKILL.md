@@ -2,7 +2,7 @@
 name: notnow
 description: Check local Windows desktop activity before visible browser work, desktop automation, focus changes, screenshots, notifications or heavy workloads. Defer disruptive actions, continue quiet work and review pending NotNow operations with the user.
 license: MIT
-compatibility: Windows 10 or 11 with the NotNow CLI and Windows detector. WSL requires a shared NotNow Windows detector.
+compatibility: Windows 10 or 11 with the NotNow app and detector. WSL requires a shared NotNow Windows detector.
 metadata:
   internal: "true"
 ---
@@ -10,6 +10,8 @@ metadata:
 # NotNow
 
 Protect the user's desktop while continuing the task. This skill is advisory. Keep host permissions and the user's instructions in force.
+
+The `notnow` examples below use the locally installed NotNow runtime. On Windows, read `skill-runtime-windows.json` from `$env:NOTNOW_HOME` or, when unset, `$env:USERPROFILE\.notnow`. Run its absolute `node` and `cli` paths with the same arguments, for example `& $runtime.node $runtime.cli check browser --json` in PowerShell. In WSL, read `skill-runtime-wsl.json` from the shared `NOTNOW_HOME` and pass `node` and `cli` as separate quoted arguments. Use the trusted local NotNow home and keep the current task directory. A previously installed `notnow` command on PATH also works when the runtime record is absent.
 
 Use this skill for a Windows desktop. On WSL, use it only with a ready shared Windows detector reported by `notnow doctor --json`. If the operating system or detector is unsupported, stop using this skill and keep the existing tool permissions. Install through NotNow so its installer checks the platform.
 

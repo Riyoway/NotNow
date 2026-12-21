@@ -62,13 +62,13 @@ internal sealed class GameRow : INotifyPropertyChanged {
     }
 }
 
-internal sealed class Panel : Window {
+internal sealed partial class Panel : Window {
     const string Ink="#262329", Muted="#68646C", Accent="#C62D24";
-    static readonly string[] pages={"games","processes","history","updates","settings"};
+    static readonly string[] pages={"games","processes","history","agents","updates","settings"};
     static readonly string[] modes={"all","game","game-running","fullscreen","game-or-fullscreen","game-pointer"};
     static readonly string[] languages={"en","ja","ko","zh-CN"};
     static readonly string[] languageNames={"English","日本語","한국어","简体中文"};
-    static readonly int[] symbols={0xE7FC,0xECAA,0xE81C,0xE895};
+    static readonly int[] symbols={0xE7FC,0xECAA,0xE81C,0xE716,0xE895};
     readonly Grid root;
     readonly ListBox rows;
     readonly SmoothWheel rowsWheel;
@@ -104,7 +104,7 @@ internal sealed class Panel : Window {
     Button appUpdateButton, skillUpdateButton;
     TextBlock appUpdateDetail, skillUpdateDetail, updateSummary;
     TextBlock appUpdateStatus, skillUpdateStatus;
-    internal bool IsWorking { get { return pendingChanges!=0 || updating || loadingPreferences || processPicker.IsLoading; } }
+    internal bool IsWorking { get { return pendingChanges!=0 || updating || loadingPreferences || loadingAgents || processPicker.IsLoading; } }
     internal bool IsChooserOpen { get { return chooser.Owner!=null; } }
 
     static Panel() { Motion.RegisterButtonHover(); }
@@ -254,6 +254,7 @@ internal sealed class Panel : Window {
     }
     void Message(string key,bool error=false) {
         var message=Get<TextBlock>("Message");
+        message.ToolTip=null;
         message.Text=text[key];
         message.Foreground=Brush(error ? Accent : Muted);
     }
@@ -270,6 +271,7 @@ internal sealed class Panel : Window {
         if (!closed && pendingChanges>0 && saveRequested) Feedback("saving");
     }
     void Refresh() {
+        if (page=="agents" && model!=null) { RunAgents(); return; }
         if (page=="updates" && model!=null) { RunUpdate("updates"); return; }
         if (page=="settings" && model!=null) { RunPreferences(); return; }
         if (page=="games" && model!=null && !scanning) Scan();
@@ -353,7 +355,7 @@ internal sealed class Panel : Window {
         Rail("Mode",0,text[model.mode],false,true);
     }
     void ApplyNotice() {
-        if (page=="updates") return;
+        if (page=="updates" || page=="agents") return;
         if (!model.enabled) { Message("paused"); return; }
         if (page=="processes") { Message("quiet"); return; }
         if (page=="games" && !model.autoGames) { Message("autoOff"); return; }
@@ -400,6 +402,7 @@ internal sealed class Panel : Window {
         if (page=="games") GamePage();
         else if (page=="processes") ProcessPage();
         else if (page=="history") HistoryPage();
+        else if (page=="agents") AgentsPage();
         else if (page=="updates") UpdatePage();
         else SettingsPage();
         if (animate) Motion.Reveal(Get<Grid>("PageSurface"),180,4);

@@ -4,7 +4,7 @@ import path from 'node:path'
 const input = process.argv.slice(2)
 const output = input[0] === 'hook' ? null : await import('../src/output.js')
 const { args: argv, json, noColor } = output?.outputOptions(input, process.stdout.isTTY) ?? { args: input, json: true }
-const [command = 'help', ...args] = argv
+const [command = input.length === 0 && process.env.npm_command === 'exec' ? 'bootstrap' : 'help', ...args] = argv
 if (command === 'hook' && args[2]) {
   if (!path.isAbsolute(args[2])) throw Error('Expected an absolute NotNow directory.')
   process.env.NOTNOW_HOME = args[2]

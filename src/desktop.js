@@ -11,7 +11,7 @@ const files = [
   'native/GameCatalog.cs','native/Desktop.cs','native/Panel.cs','native/Artwork.cs',
   'native/Motion.cs','native/ChoiceMenu.cs','native/RunningProcessPicker.cs','native/ProcessImage.cs','native/RunningApp.cs',
   'native/DetectionOverlay.cs','native/GifLogo.cs','native/TrayPresence.cs','native/DesktopShortcut.cs',
-  'native/SmoothWheel.cs'
+  'native/SmoothWheel.cs','native/AgentSetup.cs'
 ]
 const resources = ['native/Theme.xaml','native/Languages.json','assets/notnow.gif','assets/notnow.ico']
 
@@ -53,7 +53,7 @@ export function buildDesktop(extra = []) {
 }
 
 export function prepareDesktop(action) {
-  const trayStart = ['gui','tray','gui-restart'].includes(action)
+  const trayStart = ['gui','tray','gui-restart','gui-setup'].includes(action)
   const exe = locked('desktop', () => {
     if (!['stop','overlay-stop'].includes(action) && probeStatus() !== 'ready') setup()
     const target = buildDesktop()

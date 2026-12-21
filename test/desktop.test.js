@@ -21,12 +21,17 @@ const {gate,intent,context} = await import('../src/queue.js')
 
 test('native panel renders all languages and its controls persist through the bridge',
   {skip:process.platform !== 'win32'}, () => {
+    for (const client of ['.codex','.claude']) fs.mkdirSync(path.join(process.env.NOTNOW_AGENT_HOME,client),{recursive:true})
     const exe=buildDesktop(['/main:DesktopFixture',fileURLToPath(new URL('./DesktopFixture.cs',import.meta.url))])
     const r=spawnSync(exe,[],{cwd:root,windowsHide:true,timeout:30000,
       env:{...process.env,NOTNOW_NODE:process.execPath,NOTNOW_BRIDGE:fileURLToPath(new URL('../src/desktop-bridge.js',import.meta.url))}})
     const report=file('ui-error.txt')
     assert.equal(r.status,0,fs.existsSync(report) ? fs.readFileSync(report,'utf8') : String(r.error))
-    assert.equal(fs.readdirSync(root).filter(name=>name.endsWith('.png')).length,20)
+    assert.equal(fs.readdirSync(root).filter(name=>name.endsWith('.png')).length,24)
+    const runtime=JSON.parse(fs.readFileSync(file('skill-runtime-windows.json'),'utf8'))
+    const check=spawnSync(runtime.node,[runtime.cli,'check','browser','--json'],{cwd:root,windowsHide:true,encoding:'utf8'})
+    assert.equal(check.status,0,check.stderr)
+    assert.match(JSON.parse(check.stdout).decision,/^(allow|defer)$/)
   })
 
 test('GUI edits retain CLI preferences and game choices across select-all and refresh',()=>{

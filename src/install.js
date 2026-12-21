@@ -29,9 +29,9 @@ function onPath(name) {
     (windows ? ['.exe', '.cmd', '.ps1'] : ['']).some(ext => fs.existsSync(path.join(dir, name + ext))))
 }
 
-export function inventory() {
+export function inventory({includeUniversal=false} = {}) {
   const entries = readJson(ledger, [])
-  return Object.entries(adapters).filter(([name]) => name !== 'universal').map(([agent, spec]) => {
+  return Object.entries(adapters).filter(([name]) => includeUniversal || name !== 'universal').map(([agent, spec]) => {
     const { dir, target, skillPath } = paths(agent)
     const entry = entries.find(e => e.path === target)
     let installed = 'absent'
@@ -158,6 +158,7 @@ export function install(selected) {
       } })
     }
     const probe = windows && probeStatus() !== 'ready' ? setup() : probeStatus()
+    if (agents.length) writeJson(file(`skill-runtime-${platform}.json`),{ node:process.execPath, cli, home })
     for (const { entry, apply } of plans) {
       entry.createdDirs = []
       for (let dir = path.dirname(entry.path); dir !== path.dirname(dir) && !fs.existsSync(dir); dir = path.dirname(dir))

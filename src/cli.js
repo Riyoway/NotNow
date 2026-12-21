@@ -11,7 +11,7 @@ const help = [
   'NotNow  |  Keep working without interrupting the desktop.',
   '',
   '  notnow setup                       Prepare the local activity probe',
-  '  notnow bootstrap                   Set up the checkout, CLI and integrations together',
+  '  notnow bootstrap                   Prepare the checkout and open the GUI agent picker',
   '  notnow gui                         Open Windows controls and show the tray icon',
   '  notnow tray [stop]                 Start or stop the Windows tray icon',
   '  notnow overlay [stop]              Start or stop the Windows detection overlay',
@@ -107,6 +107,13 @@ export function run(command, args) {
     const probe = setup()
     if (!fs.existsSync(file('config.json'))) writeJson(file('config.json'), defaults)
     return { home, probe }
+  }
+  if (command === 'setup-desktop') {
+    parse(args, 0)
+    if (platform !== 'windows') throw Error('NotNow requires Windows for desktop setup.')
+    return import('./desktop-shell.js').then(async ({finishDesktopInstall}) => ({
+      agentPicker:true, desktop:await finishDesktopInstall({agentPicker:true, launch:!process.env.NOTNOW_AGENT_HOME})
+    }))
   }
   if (command === 'install' || command === 'bootstrap') {
     const [, options] = parse(args, 0, ['agents'], ['no-launch','no-desktop'])

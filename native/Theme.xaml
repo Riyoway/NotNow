@@ -206,6 +206,7 @@
         <Button Name="Games" Style="{StaticResource RailButton}"/>
         <Button Name="Processes" Style="{StaticResource RailButton}"/>
         <Button Name="History" Style="{StaticResource RailButton}"/>
+        <Button Name="Agents" Style="{StaticResource RailButton}"/>
         <Button Name="Updates" Style="{StaticResource RailButton}"/>
         <TextBlock Name="ModeLabel" Foreground="#C3BFC8" Margin="12,28,0,2" FontSize="12"/>
         <Button Name="Mode" Style="{StaticResource RailButton}" Background="#35333B" Padding="10,8"/>
