@@ -19,7 +19,7 @@ NotNowは、ローカルで動くCLI、ツール実行前のフック、英語�
 PowerShellで次の1コマンドを実行します。64ビット版Windows 10または11、.NET Framework 4.8、Node.js 20.10以上、Git for Windowsが必要です。
 
 ```powershell
-npx.cmd --yes --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
+npx -y --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
 ```
 
 公式リポジトリを取得し、`notnow` CLI、Windows検出器、検出したエージェントの設定をまとめて導入します。設定に従ってGUIを開き、Windowsのショートカットも登録します。新規インストール時の保存先は `%USERPROFILE%\.notnow\app` です。GUIからそのまま更新できます。

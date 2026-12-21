@@ -19,7 +19,7 @@ For example, during a fullscreen game, a supported hook can deny a headed Playwr
 Install with one command in PowerShell. Requires x64 Windows 10 or 11 with .NET Framework 4.8, Node.js 20.10 or later, and Git for Windows.
 
 ```powershell
-npx.cmd --yes --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
+npx -y --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
 ```
 
 This downloads the official checkout, registers the `notnow` CLI, prepares the Windows detector, and configures detected agents. The installer opens the GUI and sets up Windows shortcuts using your preferences. Fresh installations keep the checkout in `%USERPROFILE%\.notnow\app` so the GUI can update it.
