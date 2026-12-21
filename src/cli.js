@@ -11,6 +11,7 @@ const help = [
   'NotNow  |  Keep working without interrupting the desktop.',
   '',
   '  notnow setup                       Prepare the local activity probe',
+  '  notnow bootstrap                   Set up the checkout, CLI and integrations together',
   '  notnow gui                         Open Windows controls and show the tray icon',
   '  notnow tray [stop]                 Start or stop the Windows tray icon',
   '  notnow overlay [stop]              Start or stop the Windows detection overlay',
@@ -107,14 +108,15 @@ export function run(command, args) {
     if (!fs.existsSync(file('config.json'))) writeJson(file('config.json'), defaults)
     return { home, probe }
   }
-  if (command === 'install') {
+  if (command === 'install' || command === 'bootstrap') {
     const [, options] = parse(args, 0, ['agents'], ['no-launch','no-desktop'])
     // PowerShell can pass an unquoted comma list through npm's .ps1 shim as one space-joined argument.
     const agents = options.agents?.split(/[,\s]+/).filter(Boolean)
     if (agents && !agents.length) throw Error('Specify at least one agent with --agents.')
+    if (command === 'bootstrap') return import('./bootstrap.js').then(({bootstrap})=>bootstrap(args))
     const result = install(agents)
     if (platform !== 'windows' || options['no-desktop'] || process.env.NOTNOW_AGENT_HOME ||
-        result.agents.every(agent => agent === 'universal')) return result
+        (result.agents.length > 0 && result.agents.every(agent => agent === 'universal'))) return result
     return import('./desktop-shell.js').then(async ({finishDesktopInstall}) => ({
       ...result, desktop:await finishDesktopInstall({launch:!options['no-launch']})
     }))

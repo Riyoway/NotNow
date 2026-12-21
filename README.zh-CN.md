@@ -16,29 +16,17 @@ NotNow 包含本地命令行工具（CLI）、工具调用前运行的钩子和�
 
 ## 在 Windows 上快速开始
 
-需要 64 位 Windows 10 或 11、.NET Framework 4.8、Windows 运行时元数据和 Node.js 20.10 或更高版本。已在 Node.js 22 上测试。受支持的 Windows 系统自带编译器。请从可信来源克隆仓库，无需全局安装即可查看 CLI 和运行诊断。
+在 PowerShell 中运行下面一条命令即可安装。需要 64 位 Windows 10 或 11、.NET Framework 4.8、Node.js 20.10 或更高版本，以及 Git for Windows。
 
 ```powershell
-git clone https://github.com/Riyoway/NotNow.git
-cd NotNow
-node .\bin\notnow.js help
-node .\bin\notnow.js doctor
+npx.cmd --yes --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
 ```
 
-要在 PATH 中使用 `notnow`，请确认你对 npm 全局安装目录有写入权限，然后在同一目录运行以下命令。这是一个尚未发布到 npm 的本地包。钩子仍引用此目录时，请勿移动或删除它。
+安装程序会下载官方仓库、注册 `notnow` 命令、准备 Windows 检测程序，并配置检测到的智能体。它会根据偏好设置打开图形界面并创建 Windows 快捷方式。新安装将仓库保存在 `%USERPROFILE%\.notnow\app`，可直接从图形界面更新。
 
-```powershell
-npm install --global .
-notnow setup
-notnow install --agents "codex,claude"
-notnow doctor
-```
-
-* `setup` 会在本机编译 Windows 检测程序，并在配置文件不存在时创建初始配置。在 Windows 上，`install` 也会在缺少检测程序时编译它。集成智能体无需管理员权限。
-* 省略 `--agents` 时将选中所有检测到的客户端。建议先用 `doctor` 核对。检测依据是用户配置目录和 PATH 中的命令名，卸载后遗留的目录也可能被识别。
-* 重启客户端。在 Codex 中打开 `/hooks`，检查两条命令，确认可信后再授权。在 Claude Code 中也请检查钩子并批准必要的设置。钩子是否运行取决于客户端支持、信任设置和权限，仅有配置文件并不能证明它已生效。
-* 安全验证时，先运行 `notnow dnd on --for 5m`，再让智能体只执行 `echo notnow-test --headed`。这条命令只输出文字，但其中的标志会触发浏览器窗口检测。用 `notnow pending` 查看 ID，再依次运行 `notnow cancel ID` 和 `notnow dnd off`。请勿用真正会干扰桌面的命令测试新集成。
-* 若不做全局安装，可将 `notnow` 替换为 `node <absolute-path-to-bin/notnow.js>`。Skill 默认可通过 PATH 找到可执行文件。请勿使用来源未经核实的同名 `notnow` 软件包。
+* 添加 `--agents "codex,claude"` 可指定智能体。本次无需打开图形界面时可添加 `--no-launch`。
+* 重启智能体。在 Codex 中，通过 `/hooks` 查看并信任 NotNow 命令。运行 `notnow doctor` 查看安装状态。
+* 如果已克隆仓库，可在对应目录运行 `node .\bin\notnow.js bootstrap`。
 
 ### Windows 通知区域与设置
 

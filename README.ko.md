@@ -16,29 +16,17 @@ NotNow는 로컬 CLI와 도구 실행 전 훅, 영어로 작성된 [Agent Skill]
 
 ## Windows에서 시작하기
 
-.NET Framework 4.8과 Windows 런타임 메타데이터가 설치된 64비트 Windows 10 또는 11, Node.js 20.10 이상이 필요합니다. Node.js 22에서 테스트했습니다. 지원되는 Windows에는 컴파일러가 포함되어 있습니다. 신뢰할 수 있는 저장소를 복제한 뒤 전역 설치 없이 CLI를 확인할 수 있습니다.
+PowerShell에서 아래 명령 하나로 설치하세요. .NET Framework 4.8이 포함된 64비트 Windows 10 또는 11, Node.js 20.10 이상, Git for Windows가 필요합니다.
 
 ```powershell
-git clone https://github.com/Riyoway/NotNow.git
-cd NotNow
-node .\bin\notnow.js help
-node .\bin\notnow.js doctor
+npx.cmd --yes --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
 ```
 
-`notnow`를 PATH에서 실행하려면 npm 전역 설치 경로에 쓰기 권한이 있는 상태에서 같은 디렉터리에서 다음 명령을 실행하세요. npm에 게시되지 않은 로컬 패키지입니다. 훅이 이 폴더를 참조하는 동안에는 이동하거나 삭제하지 마세요.
+공식 저장소를 내려받고 `notnow` CLI, Windows 감지 프로그램, 감지된 에이전트를 설정합니다. 환경설정에 따라 GUI를 열고 Windows 바로 가기를 등록합니다. 새 설치의 저장소는 `%USERPROFILE%\.notnow\app`에 보관되며 GUI에서 업데이트할 수 있습니다.
 
-```powershell
-npm install --global .
-notnow setup
-notnow install --agents "codex,claude"
-notnow doctor
-```
-
-* `setup`은 Windows 감지 프로그램을 로컬에서 컴파일하고 설정 파일이 없으면 생성합니다. Windows에서는 `install`도 감지 프로그램이 없을 때 준비합니다. 에이전트 연동에 관리자 권한은 필요하지 않습니다.
-* `--agents`를 생략하면 감지된 모든 클라이언트가 선택됩니다. 먼저 `doctor`로 확인하세요. 프로필 디렉터리와 PATH의 명령 이름을 기준으로 판단하므로 삭제한 앱의 폴더가 남아 있으면 해당 앱도 감지될 수 있습니다.
-* 클라이언트를 다시 시작하세요. Codex에서 `/hooks`를 열고 명령 두 개를 확인한 뒤 신뢰할 수 있으면 승인하세요. Claude Code에서도 훅을 검토하고 필요한 설정을 승인하세요. 설정 파일이 있어도 클라이언트의 지원 여부, 신뢰 설정, 권한에 따라 훅이 실행되지 않을 수 있습니다.
-* 안전하게 확인하려면 `notnow dnd on --for 5m`을 실행하고 에이전트에게 `echo notnow-test --headed`만 실행하도록 요청하세요. 텍스트를 출력하는 명령이지만 플래그 때문에 브라우저 창을 여는 작업으로 분류됩니다. `notnow pending`에서 ID를 확인하고 `notnow cancel ID`, `notnow dnd off`를 차례로 실행하세요. 실제 화면을 조작하는 명령으로 테스트하지 마세요.
-* 전역 설치를 하지 않았다면 `notnow` 대신 `node <absolute-path-to-bin/notnow.js>`를 사용하세요. Skill은 실행 파일이 PATH에 있다고 가정합니다. 출처를 확인하지 않은 `notnow`라는 이름의 레지스트리 패키지는 사용하지 마세요.
+* 특정 에이전트만 설정하려면 `--agents "codex,claude"`를 추가하세요. 이번에 GUI를 열지 않으려면 `--no-launch`를 사용하세요.
+* 에이전트를 다시 시작하세요. Codex에서는 `/hooks`에서 NotNow 명령을 확인하고 승인하세요. `notnow doctor`로 설치 상태를 확인할 수 있습니다.
+* 이미 저장소를 복제했다면 해당 폴더에서 `node .\bin\notnow.js bootstrap`을 실행하세요.
 
 ### Windows 알림 영역과 설정
 

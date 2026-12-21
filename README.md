@@ -16,29 +16,17 @@ For example, during a fullscreen game, a supported hook can deny a headed Playwr
 
 ## Quick start on Windows
 
-Use a trusted local checkout, x64 Windows 10/11 with .NET Framework 4.8 and Windows Runtime metadata, and Node.js 20.10 or newer. Node 22 was tested. The compiler ships with supported Windows installations. No global installation is necessary to inspect the CLI.
+Install with one command in PowerShell. Requires x64 Windows 10 or 11 with .NET Framework 4.8, Node.js 20.10 or later, and Git for Windows.
 
 ```powershell
-git clone https://github.com/Riyoway/NotNow.git
-cd NotNow
-node .\bin\notnow.js help
-node .\bin\notnow.js doctor
+npx.cmd --yes --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
 ```
 
-To put the executable on your PATH, run the following from this directory with a user-writable npm prefix. Keep this checkout in place while the hooks refer to it. This is an unpublished local package.
+This downloads the official checkout, registers the `notnow` CLI, prepares the Windows detector, and configures detected agents. The installer opens the GUI and sets up Windows shortcuts using your preferences. Fresh installations keep the checkout in `%USERPROFILE%\.notnow\app` so the GUI can update it.
 
-```powershell
-npm install --global .
-notnow setup
-notnow install --agents "codex,claude"
-notnow doctor
-```
-
-* `setup` compiles the Windows probe locally and writes a starter configuration if absent. Windows `install` also prepares a missing probe. No administrator rights are needed for the integrations.
-* Omit `--agents` to select all detected clients. Inspect `doctor` beforehand. Detection uses profile directories and command names on PATH. Stale directories may remain after a client is removed.
-* Restart clients. In Codex, open `/hooks`, inspect the two commands and trust them if appropriate. Review the hooks in Claude Code and approve any required settings prompts. Hooks depend on local client support, trust and permissions. A configured file alone cannot prove a hook ran.
-* For a safe smoke test, turn on `notnow dnd on --for 5m` and ask the agent to run only the harmless shell command `echo notnow-test --headed`. The flag triggers the visible-browser recognizer. Check `notnow pending` for its ID, use `notnow cancel ID`, then `notnow dnd off`. Never use an actual disruptive command to test a new integration.
-* Without a global npm installation, substitute `node <absolute-path-to-bin/notnow.js>` for `notnow`. The skill expects the executable on PATH. Do not use an unverified registry package named `notnow`.
+* Add `--agents "codex,claude"` to select specific agents. Use `--no-launch` to skip opening the GUI this time.
+* Restart your agents. In Codex, open `/hooks` and review and trust the NotNow commands. Run `notnow doctor` to check the installation.
+* If you are already using a checkout, run `node .\bin\notnow.js bootstrap` from it.
 
 ### Windows tray and settings
 

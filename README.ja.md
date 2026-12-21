@@ -16,29 +16,17 @@ NotNowは、ローカルで動くCLI、ツール実行前のフック、英語�
 
 ## Windowsで始める
 
-64ビット版Windows 10または11、.NET Framework 4.8、Windows Runtimeメタデータ、Node.js 20.10以上が必要です。Node.js 22で動作を確認しています。コンパイラは対応するWindowsに付属しています。まずは信頼できるソースから取得し、グローバルインストールせずにCLIを確認できます。
+PowerShellで次の1コマンドを実行します。64ビット版Windows 10または11、.NET Framework 4.8、Node.js 20.10以上、Git for Windowsが必要です。
 
 ```powershell
-git clone https://github.com/Riyoway/NotNow.git
-cd NotNow
-node .\bin\notnow.js help
-node .\bin\notnow.js doctor
+npx.cmd --yes --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
 ```
 
-`notnow` をPATHから呼び出せるようにするには、npmのグローバルインストール先に書き込める状態で、同じディレクトリから次を実行します。npmには未公開のローカルパッケージです。フックが参照している間は、このフォルダを移動・削除しないでください。
+公式リポジトリを取得し、`notnow` CLI、Windows検出器、検出したエージェントの設定をまとめて導入します。設定に従ってGUIを開き、Windowsのショートカットも登録します。新規インストール時の保存先は `%USERPROFILE%\.notnow\app` です。GUIからそのまま更新できます。
 
-```powershell
-npm install --global .
-notnow setup
-notnow install --agents "codex,claude"
-notnow doctor
-```
-
-* `setup` はWindows用の検出プログラムをローカルでコンパイルし、設定ファイルがなければ作成します。Windowsでは `install` も未作成の検出プログラムを用意します。エージェントとの連携に管理者権限は不要です。
-* `--agents` を省くと、検出したすべてのクライアントが対象になります。事前に `doctor` で確認してください。プロファイルのフォルダとPATH上のコマンド名で判定するため、削除済みのアプリが検出される場合があります。
-* クライアントを再起動します。Codexでは `/hooks` で2つのコマンドを確認し、信頼できる場合に承認します。Claude Codeでもフックを確認し、必要な設定を承認してください。設定ファイルがあっても、クライアントの対応状況や権限によってはフックが動きません。
-* 動作確認には `notnow dnd on --for 5m` を使い、エージェントに `echo notnow-test --headed` だけを実行するよう頼みます。文字を出力するだけですが、フラグが画面表示の判定に反応します。`notnow pending` でIDを確認し、`notnow cancel ID`、`notnow dnd off` の順に実行します。確認のために実際の画面操作をさせる必要はありません。
-* グローバルインストールしない場合は `notnow` を `node <absolute-path-to-bin/notnow.js>` に置き換えます。SkillはPATH上に実行ファイルがあることを想定しています。出所を確認できない同名のnpmパッケージは使用しないでください。
+* 対象を指定するには `--agents "codex,claude"` を付けます。今回はGUIを開きたくない場合は `--no-launch` を付けます。
+* エージェントを再起動します。Codexでは `/hooks` でNotNowのコマンドを確認して承認します。導入状態は `notnow doctor` で確認できます。
+* すでにクローン済みなら、そのフォルダから `node .\bin\notnow.js bootstrap` を実行できます。
 
 ### Windowsの通知領域と設定画面
 

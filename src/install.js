@@ -132,7 +132,8 @@ export function install(selected) {
   assertWindowsInstall()
   return locked('install', () => {
     const agents = selected || inventory().filter(a => a.detected).map(a => a.agent)
-    if (!agents.length) throw Error('No agents detected. Specify --agents "codex,claude" or --agents universal.')
+    if (!agents.length && (selected || !windows))
+      throw Error('No agents detected. Specify --agents "codex,claude" or --agents universal.')
     const entries = readJson(ledger, [])
     const seen = new Set(entries.map(e => e.path))
     const plans = []
@@ -166,7 +167,9 @@ export function install(selected) {
       writeJson(ledger, entries)
     }
     return { agents, added: plans.map(p => p.entry.path), preserved: skipped, probe,
-      next: 'Restart clients. Review and trust hooks in Codex /hooks and in each host as required. Verify with doctor.' }
+      next: agents.length
+        ? 'Restart clients. Review and trust hooks in Codex /hooks and in each host as required. Verify with doctor.'
+        : 'No supported agents detected. Run notnow install after installing an agent.' }
   })
 }
 

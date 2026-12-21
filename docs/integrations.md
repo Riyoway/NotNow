@@ -45,6 +45,8 @@ node ./bin/notnow.js install --agents "codex,claude"
 
 ## Removal and recovery
 
+The Windows one-command installer links the CLI to the official Git checkout. A new checkout lives at `%USERPROFILE%\.notnow\app` by default. The installer reuses a valid existing checkout when it can. Both the CLI and GUI updates use that stable path.
+
 Run `notnow uninstall` in each profile before removing the checkout or running `npm uninstall --global notnow-agents`. Restart clients. If you used an external skill installer, remove that copy separately with the same tool. Review the list of preserved files. Modified groups or skills survive and may require manual removal. The shared data directory is retained to avoid losing work or breaking another environment. Delete it manually only after all profiles have been disconnected and outstanding items reviewed.
 
 * The installer expects strict JSON and merges registered arrays only. Formatting may change. It rejects malformed files, duplicate keys, unsafe large numbers, linked configuration files and incompatible hook shapes. Avoid simultaneous external edits. A failure during a multi-file install can leave completed entries in place. Rerun or uninstall using the same profile.

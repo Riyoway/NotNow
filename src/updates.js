@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { locked } from './store.js'
 
-const official = 'https://github.com/Riyoway/NotNow.git'
+export const official = 'https://github.com/Riyoway/NotNow.git'
 const branch = 'refs/heads/main'
 const skillURL = 'https://raw.githubusercontent.com/Riyoway/NotNow/main/skills/notnow/SKILL.md'
 const checkout = fileURLToPath(new URL('..', import.meta.url))
