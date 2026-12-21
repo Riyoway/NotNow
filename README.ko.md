@@ -19,7 +19,7 @@ NotNow는 로컬 CLI와 도구 실행 전 훅, 영어로 작성된 [Agent Skill]
 PowerShell에서 아래 명령 하나로 설치하세요. .NET Framework 4.8이 포함된 64비트 Windows 10 또는 11, Node.js 20.10 이상, Git for Windows가 필요합니다.
 
 ```powershell
-npx -y --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
+npx -y -p github:Riyoway/NotNow notnow bootstrap
 ```
 
 공식 저장소를 내려받고 `notnow` CLI, Windows 감지 프로그램, 감지된 에이전트를 설정합니다. 환경설정에 따라 GUI를 열고 Windows 바로 가기를 등록합니다. 새 설치의 저장소는 `%USERPROFILE%\.notnow\app`에 보관되며 GUI에서 업데이트할 수 있습니다.

@@ -19,7 +19,7 @@ NotNow 包含本地命令行工具（CLI）、工具调用前运行的钩子和�
 在 PowerShell 中运行下面一条命令即可安装。需要 64 位 Windows 10 或 11、.NET Framework 4.8、Node.js 20.10 或更高版本，以及 Git for Windows。
 
 ```powershell
-npx -y --package=https://github.com/Riyoway/NotNow/archive/refs/heads/main.tar.gz -- notnow bootstrap
+npx -y -p github:Riyoway/NotNow notnow bootstrap
 ```
 
 安装程序会下载官方仓库、注册 `notnow` 命令、准备 Windows 检测程序，并配置检测到的智能体。它会根据偏好设置打开图形界面并创建 Windows 快捷方式。新安装将仓库保存在 `%USERPROFILE%\.notnow\app`，可直接从图形界面更新。
