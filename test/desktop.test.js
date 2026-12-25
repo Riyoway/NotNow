@@ -71,7 +71,8 @@ test('exclusions suppress foreground triggers and stale cooldowns while preservi
 })
 
 test('detection overlay reads live signals without writing protection history',()=>{
-  const state=loadState()
+  // The previous live check can leave a real game, microphone or media cooldown.
+  const state={...loadState(),until:{},dnd:null,enabled:true}
   writeJson(file('config.json'),{mode:'game-pointer'})
   writeJson(file('state.json'),state)
   const before=fs.readFileSync(file('state.json'),'utf8')

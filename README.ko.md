@@ -49,7 +49,7 @@ npx -y github:Riyoway/NotNow
 
 | 클라이언트 | 실행 전 제어 | 대화에서 다시 확인 |
 | --- | --- | --- |
-| Codex CLI, Claude Code | PreToolUse로 거부. 실제 CLI와 모의 모델 응답으로 검증 | UserPromptSubmit에서 정보 추가 |
+| Codex CLI, Claude Code CLI | PreToolUse로 거부. 실제 CLI와 모의 모델 응답으로 검증 | UserPromptSubmit에서 정보 추가 |
 | Gemini CLI | BeforeTool로 거부. 프로토콜 테스트 완료 | BeforeAgent에서 정보 추가 |
 | Cursor 버전 1 훅 | preToolUse로 거부. 프로토콜 테스트 완료 | 수동 |
 | GitHub Copilot CLI | preToolUse로 거부. 프로토콜 테스트 완료 | 수동 |
@@ -77,6 +77,12 @@ npm은 Windows 이외의 운영 체제에 설치를 차단합니다. 플랫폼�
 | 모든 신호 | 실행 중인 게임, 미디어, 통화, 최근 입력을 모두 감지 |
 
 선택한 모드는 저장됩니다. 수동 보호, 감지 실패 시 보호, 기본 30초의 해제 유예 시간은 계속 적용됩니다. 게임이 아닌 소프트웨어도 감지될 수 있습니다. 누락된 게임은 `games`에 실행 파일 이름을 추가하세요. 직접 등록한 항목만 확인하려면 `autoGames`를 false로 설정하세요.
+
+### 게임 중에도 개발 계속하기
+
+훅은 패키지 스크립트와 복합 명령을 실행하지 않고 분석합니다. 배포 빌드나 병렬 작업을 보류하면 더 작은 검사 방법을 제안합니다. 편집, Git, 로그 확인, 가벼운 테스트와 격리된 헤드리스 작업은 계속할 수 있습니다. 보류한 작업은 자동 실행되지 않습니다.
+
+전용 런타임의 절대 경로를 `gameExecutables`에 등록할 수 있습니다. 일반적인 Minecraft 번들 Java 경로를 감지하고 Wallpaper Engine 등은 자동 감지에서 제외합니다. 우선순위 제어는 기본적으로 꺼져 있습니다. `config.json`의 `managedTools`에 신뢰하는 실행 파일의 절대 경로를 추가한 뒤 `notnow manage "C:\Tools\ffmpeg.exe" ...`로 새로 시작한 작업만 관리합니다. 게임 실행 중에는 보통 우선순위를 낮추고 종료하거나 경로를 삭제하면 복원합니다. [지원 도구와 제한 사항](docs/architecture.md#managed-workers)을 참고하세요.
 
 ## 고급 명령
 

@@ -1,5 +1,36 @@
 # Verification report
 
+## Windows game protection checks, 2026-12-25
+
+Windows x64 10.0.26300, Node.js 22.23.4. All 52 automated tests passed with zero skips. Installation and worker tests used disposable profiles. No game or anti-cheat was launched. The offscreen desktop fixture covered all four languages.
+
+* Workload fixtures cover the package managers, bundlers, Rust and Tauri, Gradle and Maven, .NET and MSBuild, native builds, Docker, Python, FFmpeg and Blender. They include quoted separators, directory changes, malformed and recursive scripts, task scope and explicit parallelism. A script with a file-writing side effect was classified without creating the file.
+* Synthetic foreground samples cover windowed, borderless and exclusive fullscreen hints, Alt+Tab, pointer mode, exclusions and cooldown. Native coordinate checks include a negative-origin second monitor. Local Steam and Epic fixtures include an ignored helper and a windowless game. Exact paths were checked against running Windows processes. The bundled Minecraft layout and a non-game Java path were tested as strings. A live false match for Wallpaper Engine disappeared after excluding its helper from automatic matching.
+* A Windows fixture with a worker name was running before the simulated game started. Only the wrapped process moved from Normal to BelowNormal and back. A second game start and removal of the opt-in restored Normal while the game fixture continued. A separately started copy and the game process retained their priorities. The test also verifies argument quoting, output, exit status and disabled-by-default behavior.
+* Three concurrent hook denials produced one pending operation. Two concurrent retries consumed one approval. Tests covered failed sampling, invalid settings, corrupt state, malformed input and quiet operations for all five adapters. No third-party client was forcibly crashed.
+* Local Codex CLI 0.180.0 and Claude Code CLI 2.1.337 each completed a loopback denial and an approved fresh request. Gemini CLI, the Cursor v1 editor protocol and GitHub Copilot CLI were tested at the JSON boundary only. No desktop app parity, live third-party Skill selection or new WSL run is claimed.
+
+### Hook latency
+
+The same `node scripts/bench.js 12` harness ran first against an isolated export of `b227806` and then against this revision. One warm-up preceded 12 samples per path. Timings are median / p95 milliseconds. With 12 samples the reported p95 is the maximum. The game stand-in was the benchmark's own Node process registered by name with automatic discovery off. The disabled case still starts the hook. The quiet and GUI cases use manual DND. Results include process startup and exclude model time.
+
+| Path | Before | After |
+| --- | ---: | ---: |
+| Probe without load | 215.2 / 326.3 | 218.6 / 233.6 |
+| Probe with CPU and GPU counters | 636.4 / 655.1 | 637.8 / 683.3 |
+| Disabled hook, release build | 89.1 / 95.4 | 89.2 / 95.8 |
+| Enabled hook, release build during simulated game | 731.6 / 767.2 | 292.3 / 298.4 |
+| Quiet Git hook | 88.8 / 95.3 | 88.2 / 97.6 |
+| Repeated GUI denial | 90.9 / 96.8 | 92.7 / 95.6 |
+
+The shorter protected build decision skips unnecessary load counters. The quiet path showed no consistent wall-clock improvement across runs. Another local run measured a 99.8 ms median for quiet Git. Small differences are sensitive to scheduling.
+
+During one 11-second interval of the priority fixture, the native helper accumulated 78.1 ms of CPU time and the waiting Node launcher accumulated 0 ms at the available resolution. Their working sets at the end were 38.8 and 50.5 MiB respectively. This excluded startup and the worker itself, used exact paths with automatic store matching off, and sampled a single wrapper. The five-second interval trades reaction delay for two checks in about ten seconds. Avoid wrapping many tasks at once. The default installation has no worker monitor.
+
+**Unverified** — real game FPS, frame times, total CPU and memory with protection on versus off, actual multi-monitor and fullscreen transitions, real launcher and Minecraft sessions, anti-cheat coexistence, and performance under prolonged gaming. The figures above cannot establish an FPS benefit.
+
+## Historical baseline
+
 Run date 2026-12-19. Windows x64 release 10.0.26300, Node.js 22.23.4, npm 10.9.9. WSL2 used Ubuntu 24.04 with Linux Node.js 22.23.4 and a private state directory on the mounted Windows drive. All integration writes used temporary profiles. No real desktop window, game, production agent session or user input was controlled.
 
 ## Repeatable checks
@@ -56,4 +87,4 @@ One warm-up and 25 sequential samples per path on the Windows machine above. Num
 | New Node process, safe shell hook | 88.8 | 95.4 |
 | New Node process, repeated GUI denial under manual DND | 106.0 | 142.2 |
 
-The last row uses the DND shortcut and a previously queued item. A normal GUI decision without manual DND also incurs probe cost. An initial denial adds a state write. Heavy work, status and diagnostics use pressure sampling. A prompt check without matching work skips sampling. There is no background polling cost. These figures describe latency on one machine, not CPU consumption or a guaranteed upper bound.
+The last row uses the DND shortcut and a previously queued item. A normal GUI decision without manual DND also incurs probe cost. An initial denial adds a state write. Heavy work, status and diagnostics use pressure sampling. A prompt check without matching work skips sampling. This baseline had no managed workers. These figures describe latency on one machine, not CPU consumption or a guaranteed upper bound.

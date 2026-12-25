@@ -17,6 +17,14 @@ Use this skill for a Windows desktop. On WSL, use it only with a ready shared Wi
 
 Honor activities the user tells you about even if detection misses them. For a requested quiet period, use a timed override such as `notnow dnd on --reason streaming --for 45m`. Preserve existing protection. Never shorten or disable it without permission.
 
+## During a game
+
+Keep editing files, reviewing diffs, inspecting logs and running focused checks. Prefer one test or a single worker. For example, use `cargo check -p <crate> -j 1`, `pytest <file>` without parallel options, or an isolated `playwright test <file> --workers=1` after checking the browser configuration. Keep a blocked full build pending. A smaller independent check does not complete it.
+
+Read the relevant package scripts, lifecycle hooks and project settings before judging cost. Never run scripts to discover their contents. Check `heavy` for release builds, wide test suites, bundling, image builds, renders and encoding. A host may skip hooks or fail to load one. A Skill cannot block tool execution. A client on the same machine may have different coverage.
+
+Only the user opts into Windows worker management. Never add an executable to `managedTools`, attach to a running process, or wrap a denied call to get around review. The `manage` command starts a real job and grants no approval.
+
 ## Before a disruptive step
 
 1. Prefer files, logs, an API, a small test, a background process or an isolated headless browser. Leave the user's tabs, window focus, pointer, keyboard and clipboard alone. Prefer DOM inspection or a page-only screenshot in isolation to desktop capture. Avoid OS popups.

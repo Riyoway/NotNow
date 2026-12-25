@@ -49,7 +49,7 @@ npx -y github:Riyoway/NotNow
 
 | 客户端 | 执行前控制 | 在对话中提醒 |
 | --- | --- | --- |
-| Codex CLI、Claude Code | 通过 PreToolUse 拒绝调用，已用真实 CLI 和模拟模型响应验证 | 通过 UserPromptSubmit 添加上下文 |
+| Codex CLI、Claude Code CLI | 通过 PreToolUse 拒绝调用，已用真实 CLI 和模拟模型响应验证 | 通过 UserPromptSubmit 添加上下文 |
 | Gemini CLI | 通过 BeforeTool 拒绝调用，已完成协议测试 | 通过 BeforeAgent 添加上下文 |
 | Cursor 第 1 版钩子 | 通过 preToolUse 拒绝调用，已完成协议测试 | 手动 |
 | GitHub Copilot CLI | 通过 preToolUse 拒绝调用，已完成协议测试 | 手动 |
@@ -77,6 +77,12 @@ npm 会阻止在 Windows 以外的目标平台安装。为了引导用户使用�
 | 所有信号 | 检测运行中的游戏、媒体播放、通话和近期输入等所有默认信号 |
 
 所选模式会保存。手动保护、检测失败时的保护以及默认 30 秒的解除缓冲期仍然生效。启动器中也可能包含非游戏软件。可在 `games` 中补充未识别游戏的可执行文件名。若只想匹配手动添加的项目，请将 `autoGames` 设为 false。
+
+### 在游戏期间继续开发
+
+钩子会静态分析包脚本和复合命令。遇到生产构建或高并行任务时，会建议范围更小的检查。编辑、Git 操作、日志查看、轻量测试和隔离的无头操作通常可以继续。暂缓的操作不会自动重试。
+
+可在 `gameExecutables` 中填写专用运行时的绝对路径。自动检测支持常见的 Minecraft 自带 Java 路径，并排除 Wallpaper Engine 等后台工具。优先级控制默认关闭。在 `config.json` 的 `managedTools` 中填写可信程序的绝对路径，再用 `notnow manage "C:\Tools\ffmpeg.exe" ...` 启动任务。只有这样启动的新进程才会受到管理。检测到游戏时将普通优先级调低一级，游戏退出或删除路径后恢复。详见[支持的工具和限制](docs/architecture.md#managed-workers)。
 
 ## 高级命令
 

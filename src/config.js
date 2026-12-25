@@ -11,7 +11,7 @@ export const suggestions = {
   gui: 'Use a CLI or background debugger.',
   notification: 'Report in the conversation when appropriate.',
   capture: 'Use logs, a DOM snapshot or an isolated page screenshot.',
-  heavy: 'Run a targeted test or reduce parallelism.'
+  heavy: 'Inspect the build log, lint changed files or test one file with a single worker.'
 }
 export const kinds = Object.keys(suggestions)
 export const defaults = {
@@ -21,7 +21,7 @@ export const defaults = {
   recentSeconds: 15, idleSeconds: 120, cooldownSeconds: 30,
   cpuThreshold: 85, gpuThreshold: 85, releaseMargin: 10,
   reminderMinutes: 60, approvalMinutes: 30, afterMaxHours: 24,
-  games: [], meetingApps: [], broadcastApps: ['obs64', 'obs32', 'streamlabs desktop'],
+  gameExecutables: [], managedTools: [], games: [], meetingApps: [], broadcastApps: ['obs64', 'obs32', 'streamlabs desktop'],
   ignoreSignals: [], unknown: 'protect', policy: {}, tools: {}
 }
 export const signals = ['game', 'runningGame', 'fullscreen', 'broadcast', 'meeting', 'microphone', 'media',
@@ -48,7 +48,9 @@ export function config(input = readJson(file('config.json'), {})) {
     } else if (Array.isArray(value)) {
       requireValid(Array.isArray(current) && current.every(s => typeof s === 'string' && s.length > 0 &&
         s.length <= 200 && (key !== 'ignoreSignals' || signals.includes(s))), key)
-      if (key === 'disabledGames') {
+      if (key === 'gameExecutables' || key === 'managedTools') {
+        requireValid(current.every(p => /^[a-z]:\\[^:*?"<>|/]+\.exe$/i.test(p) && !p.split('\\').includes('..')),key)
+      } else if (key === 'disabledGames') {
         requireValid(current.every(id => /^(steam|epic|manual):[a-f0-9]{32}$/.test(id)), key)
       } else if (key !== 'ignoreSignals') settings[key] = current.map(s => s.toLowerCase().replace(/\.exe$/, ''))
     }

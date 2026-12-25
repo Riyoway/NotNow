@@ -15,6 +15,7 @@ internal static class Probe {
     [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint size, tick; }
     [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern bool IsIconic(IntPtr h);
     [StructLayout(LayoutKind.Sequential)] struct Point { public int x,y; }
     [DllImport("user32")] static extern bool GetCursorPos(out Point pt);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Point pt);
@@ -94,6 +95,10 @@ internal static class Probe {
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
         var h = GetForegroundWindow();
         if (h == IntPtr.Zero) return;
+        if (IsIconic(h)) {
+            data["game"] = data["fullscreen"] = data["meeting"] = data["broadcast"] = false;
+            return;
+        }
         if (options.mode == "game-pointer") {
             Point pt;
             if (GetCursorPos(out pt)) {
@@ -114,13 +119,18 @@ internal static class Probe {
         bool useCatalog = !excluded && options.autoGames &&
             (checkOverrides || (!manualGame && options.mode != "fullscreen"));
         bool checkCatalog = useCatalog || (!excluded && !manualGame && options.autoGames && options.foregroundDetails);
-        string path = options.foregroundDetails || checkCatalog ? ProcessImage.ReadPath(pid) : null;
+        string path = options.foregroundDetails || checkCatalog || options.gameExecutables.Length > 0 ? ProcessImage.ReadPath(pid) : null;
+        if (path == null && Array.Exists(options.gameExecutables, x => String.Equals(Path.GetFileNameWithoutExtension(x),name,StringComparison.OrdinalIgnoreCase)))
+            data["gamePathUnavailable"] = true;
+        if (path != null && Array.Exists(options.gameExecutables, x => String.Equals(x,path,StringComparison.OrdinalIgnoreCase)))
+            manualGame = true;
         if (checkCatalog) {
             if (path != null) {
+                launcherGame = RunningGames.BundledRuntime(path);
                 var matches = runningCatalog != null && runningCatalog.IsValueCreated
                     ? runningCatalog.Value.AtPath(path) : GameCatalog.Detect(path).Games;
                 foreach (var game in matches) {
-                    launcherGame = true;
+                    if (!RunningGames.Helper(name)) launcherGame = true;
                     if (Array.IndexOf(options.disabledGames, game.Id) >= 0) excluded = true;
                 }
             } else if (useCatalog && !manualGame) data["gamePathUnavailable"] = true;
@@ -144,7 +154,7 @@ internal static class Probe {
         if (GetMonitorInfoW(MonitorFromWindow(h, 2), ref m) && GetWindowRect(h, out r)) {
             Rect b = m.bounds;
             data["fullscreen"] = h != GetShellWindow() && name != "explorer" &&
-                r.left <= b.left+2 && r.top <= b.top+2 && r.right >= b.right-2 && r.bottom >= b.bottom-2;
+                RunningGames.CoversMonitor(r.left,r.top,r.right,r.bottom,b.left,b.top,b.right,b.bottom);
         }
     }
 
@@ -201,14 +211,19 @@ internal static class Probe {
     }
 
     public class Options {
+        public string[] gameExecutables = new string[0];
         public string[] excludedProcesses = new string[0], disabledGames = new string[0];
         public string[] games, broadcastApps, meetingApps;
         public string mode;
-        public bool pressure, autoGames, inventory, foregroundDetails, checkRunningGames, requireTray;
+        public bool skipLoadDuringGame, pressure, autoGames, inventory, foregroundDetails, checkRunningGames, requireTray;
     }
 
     [MTAThread]
-    static void Main() {
+    static void Main(string[] args) {
+        if (args.Length > 0 && args[0] == "--manage") {
+            Environment.ExitCode = Managed.Run(args);
+            return;
+        }
         Console.InputEncoding = new System.Text.UTF8Encoding(false);
         Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         var json = new JavaScriptSerializer();
@@ -237,7 +252,7 @@ internal static class Probe {
             ? new Lazy<GameCatalog>(() => GameCatalog.Detect(null)) : null;
         if (options.checkRunningGames) {
             try {
-                string match = RunningGames.Find(options.games, options.excludedProcesses, options.disabledGames, runningCatalog);
+                string match = RunningGames.Find(options.games, options.excludedProcesses, options.disabledGames, runningCatalog, options.gameExecutables);
                 data["runningGame"] = match != null;
                 if (match != null && options.foregroundDetails)
                     data["runningGameExe"] = match.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? match : match+".exe";
@@ -251,7 +266,11 @@ internal static class Probe {
             try { data["microphone"] = CaptureActive(); } catch (Exception) {}
             try { data["media"] = Playing(); } catch (Exception) {}
         }
-        if (options.pressure) try { Pressure(data); } catch (Exception) {}
+        object flag;
+        bool protectedGame = options.skipLoadDuringGame &&
+            ((data.TryGetValue("runningGame",out flag) && true.Equals(flag)) ||
+             (data.TryGetValue("game",out flag) && true.Equals(flag)));
+        if (options.pressure && !protectedGame) try { Pressure(data); } catch (Exception) {}
         Console.WriteLine(json.Serialize(data));
     }
 }

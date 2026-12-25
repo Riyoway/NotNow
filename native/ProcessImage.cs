@@ -18,15 +18,17 @@ internal static class ProcessImage {
     public static string ReadPath(int pid) {
         var handle=OpenProcess(QueryLimitedInformation,false,pid);
         if (handle==IntPtr.Zero) return null;
-        try {
-            int size=512;
-            var path=new StringBuilder(size);
-            if (QueryFullProcessImageNameW(handle,0,path,ref size)) return path.ToString();
-            if (Marshal.GetLastWin32Error()!=InsufficientBuffer) return null;
-            size=32768;
-            path.EnsureCapacity(size);
-            return QueryFullProcessImageNameW(handle,0,path,ref size)?path.ToString():null;
-        } finally { CloseHandle(handle); }
+        try { return ReadHandle(handle); } finally { CloseHandle(handle); }
+    }
+
+    public static string ReadHandle(IntPtr handle) {
+        int size=512;
+        var path=new StringBuilder(size);
+        if (QueryFullProcessImageNameW(handle,0,path,ref size)) return path.ToString();
+        if (Marshal.GetLastWin32Error()!=InsufficientBuffer) return null;
+        size=32768;
+        path.EnsureCapacity(size);
+        return QueryFullProcessImageNameW(handle,0,path,ref size)?path.ToString():null;
     }
 
     public static string LocalPath(string path) {

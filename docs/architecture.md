@@ -1,12 +1,12 @@
 # Architecture and operating limits
 
-The common interface is a short-lived Node process. JSON over stdin/stdout matches the host contracts and keeps activation independent of a particular editor. A separate C# executable handles Windows interop. Both are built from source in this tree. The runtime has no network client, timer service, Electron UI, account or telemetry.
+The common interface is a short-lived Node process. JSON over stdin/stdout matches the host contracts and keeps activation independent of a particular editor. A separate C# executable handles Windows interop. Both come from this tree. Detection uses no network client, account or telemetry. The optional worker wrapper lasts for one command.
 
 ## Optional Windows controls
 
 `notnow tray` runs one event-driven WinForms notification icon per local state directory and Windows session. `notnow gui` also opens the settings window. The CLI compiles the desktop executable using the Windows .NET Framework compiler on first use. It reuses a checked build while the desktop sources and embedded resources match. The tray waits for shell events and local window commands. It performs no activity polling. Closing the WPF window releases its process and image buffers. The tray exits on user request or at sign-out.
 
-The panel reads local launcher metadata in a worker task. It loads images for visible rows with up to two concurrent decoders. Steam cache images and executable icon resources are read locally. Game titles, icons and paths stay in the UI process. `disabledGames` stores the store name and a truncated digest of each deselected installation path. Moving a game can require selecting its preference again. `excludedProcesses` stores executable base names, which take precedence over game matching. Exclusions suppress foreground triggers including fullscreen and D3D while other signals remain eligible. `uiLanguage` defaults to `auto` and accepts `en`, `ja`, `ko`, or `zh-CN`.
+The panel reads local launcher metadata in a worker task. It loads images for visible rows with up to two concurrent decoders. Steam cache images and executable icon resources are read locally. The UI reads game titles and icons locally. The probe compares paths locally. `disabledGames` stores the store name and a truncated digest of each deselected installation path. Moving a game can require selecting its preference again. `excludedProcesses` stores executable base names, which take precedence over game matching. Exclusions suppress foreground triggers including fullscreen and D3D while other signals remain eligible. `uiLanguage` defaults to `auto` and accepts `en`, `ja`, `ko`, or `zh-CN`.
 
 The panel sends typed edits to a short-lived local Node process over stdin. The bridge reuses CLI settings validation, file locks and queue decisions. The last 50 entries show their creation time, operation, agent, status and reasons. Approval has the same scope as `resume ID --after`. The data directory and checkout must remain under the user's control.
 
@@ -41,9 +41,28 @@ To add an adapter, verify its current official contract and add a descriptor, ou
 | recent, idle | Time since the last input event in this session | No key codes or pointer positions. Idle never cancels other evidence |
 | cpu, gpu | Short CPU delta and busiest GPU engine estimate across processes | Load window is about 100 ms plus counter collection. Drivers, counter availability and processor groups affect results. Only heavy work is gated by load alone |
 
-A positive observation acts immediately. Each non-input signal gets a release deadline. A short Alt+Tab after a sample therefore keeps protection active. Remaining in a busy activity refreshes the deadline on each sample. Recent input uses its own rolling threshold. CPU and GPU stay active above a lower release threshold until cooling. The system never samples while no command or hook is running. It cannot infer a previous activity that ended before the first sample.
+A positive observation acts immediately. Each non-input signal gets a release deadline. A short Alt+Tab after a sample therefore keeps protection active. Remaining in a busy activity refreshes the deadline on each sample. Recent input uses its own rolling threshold. CPU and GPU stay active above a lower release threshold until cooling. The normal gate samples on demand. The optional overlay and managed workers have their own lifetimes. It cannot infer a previous activity that ended before the first sample.
 
 `status` persists deadlines and can start an approved item's retry window. `doctor` samples without committing those changes. A missing probe, unavailable last input, or simultaneous loss of shell and foreground geometry produces `unknown` protection by default. Missing optional signals are listed individually and do not freeze the whole system. Setting an ignored signal does not repair missing core detection.
+
+## Workload classification
+
+`src/workload.js` splits unquoted shell operators and inspects command positions, including common shell wrappers, changes of directory and package runners. A visible desktop action takes precedence over load, and load takes precedence over an otherwise headless test. Unknown commands and missing scripts default to ordinary work. Explicit tool mappings win. A broad production build, release artifact, render, transcode or container build can still be expensive with one worker. A single worker usually clears a parallelism-only signal. Three or more workers, auto or unbounded concurrency generally count as wide.
+
+| Evidence | Examples of smaller independent checks |
+| --- | --- |
+| npm, pnpm, yarn or bun script, Next, Vite, webpack, Tauri bundle | Lint changed files or run one unit test |
+| Cargo workspace, release build or configured jobs | [Check one crate with one job](https://doc.rust-lang.org/cargo/commands/cargo-check.html) |
+| Gradle parallel build, Maven reactor or multi-threaded goals | Select one module and limit workers |
+| .NET publish, solution build or MSBuild parallelism | Filter one test with existing outputs and `-m:1` |
+| CMake, Make or Ninja parallel build | Inspect the cache or plan a single target with one job |
+| Docker build, Compose rebuild | Validate the Compose configuration |
+| Python packaging, parallel pytest, multi-worker Playwright | [Run one test without parallel workers](https://pytest-xdist.readthedocs.io/en/stable/distribution.html) |
+| FFmpeg encode or Blender render | Inspect metadata or settings |
+
+The recognizer reads fixed names in the effective directory, including `package.json`, Cargo and Gradle settings, Maven configuration, `Directory.Build.props`, a selected build directory's `CMakeCache.txt`, and pytest options. It checks common [npm lifecycle scripts](https://docs.npmjs.com/cli/v11/using-npm/scripts/). It never imports or runs project code. File data is cached for one request, with limits of 16 entries, 512 KiB per file and 1 MiB total. Expansion stops after eight nested levels, 128 command segments or 512 KiB of nested text. Dynamic shell syntax, aliases, inherited settings, workspace selection and arbitrary build scripts can escape these heuristics. Inspect the actual project before assuming a browser is isolated.
+
+Allowed quiet hooks skip the queue, fingerprint and detector. On config failure, the default classifier still passes quiet work. Other operations return a generic diagnostic denial without creating approval. Corrupt state leaves quiet work available under valid policy. A malformed payload cannot establish that the request is quiet. Commands that need a gate take the normal queue lock. Load counters are skipped on heavy hooks when an enabled game signal already settles protection. Diagnostics still request counters. There is no cached clear decision shared across sessions.
 
 ## Game detection
 
@@ -54,6 +73,26 @@ A positive observation acts immediately. Each non-input signal gets a release de
 The Windows helper uses [limited process queries](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryfullprocessimagenamew) for the foreground executable. It compares directory boundaries against Steam libraryfolders.vdf and appmanifest files, and Epic .item and LauncherInstalled.dat records. These are best-effort local formats. Custom paths, missing metadata, helper processes and software bundled with games can produce misses or false matches. No store login, game memory access or executable directory crawl is involved. The optional `notnow games` diagnostic counts existing installation directories per store even if automatic matching is disabled.
 
 In `game-pointer` mode, [GetCursorPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getcursorpos) and [WindowFromPoint](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-windowfrompoint) identify the window beneath the pointer. Its [root window](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getancestor) must match the foreground game. Hover alone is insufficient. This is a point-in-time hit test, not a mouse capture or raw input check. Overlays and hidden or locked pointers can affect results. Prefer `game` for controller play. Only a boolean leaves the helper for this check.
+
+Automatic folder matches skip known support tools such as Steam helpers, crash reporters, Wallpaper Engine and anti-cheat launchers. Explicit game rules still work. With automatic detection on, a `javaw.exe` under the conventional `.minecraft\\runtime\\<runtime>\\windows-<arch>\\<runtime>\\bin` layout also qualifies. Java itself does not identify a game. For another launcher or a dedicated runtime, set `gameExecutables` to exact Windows paths. A shared executable used for multiple purposes is ambiguous. No title or command line is read to resolve it. Choose a dedicated runtime or manual DND. A minimized foreground window does not count as covering a monitor. Running-game detection still covers minimized games.
+
+## Managed workers
+
+Only use this on Windows with trusted, non-interactive local executables. After rebuilding the detector with `notnow setup`, merge the desired keys into the user config. Both arrays default to empty. For example, a dedicated game runtime and one encoder can be configured together.
+
+```json
+{
+  "gameExecutables": ["D:\\Games\\DedicatedRuntime\\bin\\javaw.exe"],
+  "managedTools": ["C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe"]
+}
+```
+
+Run a new job explicitly, for example `notnow manage "C:\Tools\ffmpeg\bin\ffmpeg.exe" -i input.mkv output.mp4`. This launches a real process with its own arguments and streams, without a shell. It returns the worker's exit code. Never use it to retry deferred work without review. It cannot adopt an existing PID. Normal jobs started outside the wrapper remain unmanaged.
+
+* `native/Managed.cs` accepts only explicitly listed paths to ffmpeg, rustc, clang, clang++ or cl executables. It excludes Windows, known game locations, reparse points, registered games and exclusions. Use a private install directory. These checks do not authenticate a binary replaced by someone with write access.
+* The helper keeps the direct child's creation handle and verifies the image on that handle. It changes only an initially Normal worker to BelowNormal. It restores Normal after game exit or opt-out while the priority is still the one it set. An external priority change ends management. There is no PID registry, process suspension, termination, GPU control or descendant traversal. [Windows can propagate a lower priority to new child processes](https://learn.microsoft.com/en-us/windows/win32/procthread/scheduling-priorities). Prefer leaf workers. The wrapper cannot restore an inherited setting in a different process.
+* During each wrapped job the helper checks immediately and about every five seconds, reusing its initial store catalog and rereading the enable switch when the state timestamp changes. This uses running-game detection independently of the foreground gate mode, cooldown and manual DND. It honors game exclusions, `autoGames`, the global enable switch and required tray presence. No CPU or GPU counters run in this loop. Each wrapper adds a waiting Node process and a native helper, so avoid wrapping fleets of short compiler tasks.
+* Remove the path or set `managedTools` to `[]` to restore and detach at the next check. The job continues. The helper waits for its exit. A crash, loss of rights or abrupt wrapper termination can prevent restoration. Check the worker priority manually in that case. Let wrapped jobs finish before replacing the detector. Build parallelism is a suggestion for a reviewed future invocation. No build settings are rewritten.
 
 ## Configuration
 
@@ -102,4 +141,4 @@ Ordinary protection checks reduce foreground process names to booleans in memory
 
 The state directory, local executable, hook commands, checkout and user account form one trust domain. Protect them with user-only OS permissions. Probe hashes detect accidental modification and source mismatches. They do not establish authenticity against a local writer who can also replace the metadata. A same-user agent can change settings or invoke approval commands. The skill requires an explicit human decision, but the CLI cannot verify who typed a command. Host sandboxing and permissions remain necessary.
 
-NotNow itself makes no network requests. A host may include returned decisions, CLI output or tool logs in its own model context. Avoid pasting queue data into shared channels. The optional test fixture listens on loopback only and is never started by the installed integrations.
+Automatic detection, classification and priority control make no network requests. Explicit updater actions contact GitHub. A host may include returned decisions, CLI output or tool logs in its own model context. Avoid pasting queue data into shared channels. The optional test fixture listens on loopback only and is never started by the installed integrations.

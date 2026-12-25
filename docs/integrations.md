@@ -4,22 +4,36 @@ Choose clients on the Windows **Agents** page. The installer records the absolut
 
 ## Adapter map
 
-Paths below are relative to the user's home. A shared skill means `.agents/skills/notnow/SKILL.md`. The [skills CLI agent definitions](https://github.com/vercel-labs/skills/blob/main/src/agents/definitions.ts) identify shared and legacy directories.
+Paths below are relative to the user's home. A shared skill means `.agents/skills/notnow/SKILL.md`. Each Skill is a folder named `notnow` containing `SKILL.md`. Discovery and selection are controlled by the host. A Skill requests cooperation. Only a loaded, trusted pre-tool hook can return an enforceable denial. Nothing here establishes support for a vendor's other desktop, IDE, cloud or remote clients.
 
 | ID | User configuration or skill destination | Scope and caveats |
 | --- | --- | --- |
-| codex | `.codex/hooks.json` and shared skill | Honors CODEX_HOME for hooks. Trust both commands via /hooks. The Windows command uses PowerShell syntax tested with CLI 0.162.1. A different host shell can require a different launcher. |
+| codex | `.codex/hooks.json` and shared skill | Honors CODEX_HOME for hooks. Trust both commands via /hooks. The Windows command uses PowerShell syntax tested with CLI 0.180.0. A different host shell can require a different launcher. |
 | claude | `.claude/settings.json` and `.claude/skills` | Honors CLAUDE_CONFIG_DIR. Uses the command plus args exec form. Older releases may need updating. |
 | gemini | `.gemini/settings.json` and shared skill | PowerShell command on Windows. Check hook enablement and host trust. [Runner source](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/hooks/hookRunner.ts) |
-| cursor | `.cursor/hooks.json` and shared skill | Cursor schema version 1 only. Other products and newer schema variants require separate validation. Verify command execution on your shell. |
+| cursor | `.cursor/hooks.json` and shared skill | Cursor editor schema version 1 only. Other products and newer schema variants require separate validation. Verify command execution on your shell. |
 | copilot | `.copilot/hooks/notnow.json` and `.copilot/skills` | Honors COPILOT_HOME. Requires CLI support for user hook files and exec with args. Other Copilot products may differ. |
-| opencode | `.config/opencode/skills` | Advisory only |
+| opencode | `.config/opencode/skills` | Advisory only. No [OpenCode plugin](https://opencode.ai/docs/plugins/) is installed. |
 | cline | `.cline/skills` | Advisory only. Enable skills as required by the installed release. |
 | windsurf | Shared skill | Advisory only. For a legacy client that does not read the shared directory, copy the skill folder to the workspace's `.windsurf/skills/`. |
 | roo | `.roo/skills` | Legacy or compatible fork only. The original extension was shut down. |
 | universal | Shared skill | Explicit selection through the NotNow installer. |
 
-See the hook references for [Codex](https://developers.openai.com/codex/hooks/), [Claude Code](https://code.claude.com/docs/en/hooks), [Gemini CLI](https://geminicli.com/docs/hooks/reference/), [Cursor](https://cursor.com/docs/agent/hooks) and [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference). A protocol test feeds documented JSON to the adapter. It cannot attest to loading, trust, timeouts or enforcement in an untested host build.
+A protocol test feeds documented JSON to the adapter. It cannot attest to loading, trust, timeouts or enforcement in an untested host build.
+
+### Protocol and Skill checks
+
+| Integration | Event and denial | Skill discovery reference |
+| --- | --- | --- |
+| [Codex CLI](https://developers.openai.com/codex/hooks/) | `PreToolUse`, nested `hookSpecificOutput.permissionDecision` and reason | [User .agents directory](https://developers.openai.com/codex/skills/) |
+| [Claude Code CLI](https://code.claude.com/docs/en/hooks) | `PreToolUse`, same nested decision. The exec handler requires support for `command` plus `args` | [Personal Claude skills](https://code.claude.com/docs/en/skills) |
+| [Gemini CLI](https://geminicli.com/docs/hooks/reference/) | `BeforeTool`, top-level `decision` and `reason` | [User alias](https://geminicli.com/docs/cli/skills/) |
+| [Cursor editor v1](https://cursor.com/docs/agent/hooks) | `preToolUse`, `permission` and `agent_message`. Explicit allow required on pass | [User skills](https://cursor.com/docs/context/skills) |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | `preToolUse`, camelCase `toolName` and `toolArgs`, flat `permissionDecision` and reason. Accepts an object or JSON arguments | [Personal Copilot skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) |
+
+Other installation targets follow the published Skill paths for [OpenCode](https://opencode.ai/docs/skills/), [Cline](https://docs.cline.bot/customization/skills), [Windsurf compatibility](https://docs.windsurf.com/windsurf/cascade/skills) and [legacy Roo Code](https://docs.roocode.com/features/skills). Redirected documentation and legacy readers can differ by version. No NotNow hook is registered for these targets. The generic shared destination cannot guarantee that any app will discover a Skill.
+
+A failure inside NotNow returns valid host JSON when possible. Default quiet requests skip unreadable queue state. If settings cannot load, only requests classified as quiet by the defaults pass. Other pre-tool failures return a diagnostic denial. Prompt failures add no context. A process killed before returning JSON is a different failure. [Codex](https://developers.openai.com/codex/hooks/) can let calls proceed after a hook error. [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) can deny even quiet calls on a command hook crash and continue after a timeout. Check the executable paths and `doctor` before trusting a deployment. The protocol fixtures do not prove execution in these failure modes.
 
 ## Review strategy
 

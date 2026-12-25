@@ -1,5 +1,5 @@
 import { context, intent } from './queue.js'
-import { classify } from './classify.js'
+import { assess } from './classify.js'
 
 const nestedDeny = reason => ({ hookSpecificOutput: {
   hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason
@@ -46,8 +46,10 @@ export function normalize(agent, event, payload, cfg) {
   if (typeof args === 'string' && agent === 'copilot') {
     try { args = JSON.parse(args) } catch { /* Older clients can send a literal command. */ }
   }
-  const kind = classify(tool, args, cfg)
-  return { ctx, request: intent(ctx, kind, tool, args) }
+  const { kind, alternative } = assess(tool, args, cfg, ctx.cwd)
+  // A pass needs no fingerprint. Avoid sorting and hashing entire file edits.
+  const quiet = (kind === 'safe' || kind === 'headless') && (cfg.policy[kind] ?? 'allow') === 'allow'
+  return { ctx, alternative, quiet, request: quiet ? {kind} : intent(ctx, kind, tool, args) }
 }
 
 export function denial(result) {

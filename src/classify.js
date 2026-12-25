@@ -1,7 +1,10 @@
+import path from 'node:path'
+import { inspectShell } from './workload.js'
+
 // This is deliberately a recognizer, not an interpreter for arbitrary source code.
 const shellTools = /^(?:bash|powershell|shell|terminal|run_terminal_cmd|run_shell_command|execute_command|exec_command|shell_command|run_command|run_in_terminal|run_terminal_command)$/i
 
-function shell(command) {
+function desktop(command) {
   const cmd = command.toLowerCase()
   if (/^notnow(?:\.cmd)?\s+(?:check|pending|status|defer|resume|hold|remind|skip|cancel|done|claim|doctor)\b/.test(cmd) &&
       !/[;&|$\x60\n\r]/.test(cmd)) return 'safe'
@@ -19,17 +22,27 @@ function shell(command) {
   if (launch && !(/\s-windowstyle\s+hidden\b/.test(cmd) && single) ||
       /\b(notepad|calc|mspaint|devenv|windbg|x64dbg|electron|winword|excel|powerpnt|outlook)(?:\.exe)?(?:\s|$)|(?:^|[;&|]\s*)code(?:\.cmd)?\s+|(?:dotnet|npm)\s+run\s+.*--gui\b/.test(cmd))
     return 'gui'
-  if (/\b(cargo\s+(?:build|test)\b.*--release|(?:make|ninja|cmake|msbuild|dotnet build|pytest)\b.*(?:-j\s*\d*|--parallel|\/m\b|-n\s+auto)|docker\s+(?:buildx\s+)?build|bazel\s+build|ffmpeg|blender\b.*(?:-b|--background)|stress-ng|torchrun|npm run build:heavy)\b/.test(cmd)) return 'heavy'
   if (/\bplaywright\s+test\b|\bcypress\s+run\b/.test(cmd)) return 'headless'
   return 'safe'
 }
 
-export function classify(tool, args, cfg) {
-  if (Object.hasOwn(cfg.tools, tool)) return cfg.tools[tool]
-  if (shellTools.test(tool) || /__(?:run_shell_command|execute_command|exec_command|run_command)$/.test(tool)) {
+export function classify(tool, args, cfg, cwd) {
+  return assess(tool, args, cfg, cwd).kind
+}
+
+export function assess(tool, args, cfg, cwd = process.cwd()) {
+  if (!Object.hasOwn(cfg.tools, tool) && (shellTools.test(tool) || /__(?:run_shell_command|execute_command|exec_command|run_command)$/i.test(tool))) {
     const text = typeof args === 'string' ? args : args?.command ?? args?.cmd ?? args?.script
-    return shell(Array.isArray(text) ? text.join(' ') : String(text ?? ''))
+    const dir = args?.workdir ?? args?.working_directory ?? args?.cwd ?? args?.directory
+    const root = typeof dir === 'string' ? path.resolve(cwd,dir) : cwd
+    const command = Array.isArray(text) ? text.map(s => /\s/.test(s) ? JSON.stringify(s) : s).join(' ') : String(text ?? '')
+    return inspectShell(command,root,desktop)
   }
+  return {kind:named(tool,cfg)}
+}
+
+function named(tool,cfg) {
+  if (Object.hasOwn(cfg.tools, tool)) return cfg.tools[tool]
   const name = tool.toLowerCase().replaceAll('-', '_')
   if (/screenshot|capture_screen|desktop_capture|screen_capture|record_screen|capture_desktop/.test(name)) return 'capture'
   if (/set_foreground|activate_window|focus_window|switch_window|bring_to_front/.test(name)) return 'focus'

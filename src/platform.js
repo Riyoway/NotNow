@@ -12,7 +12,9 @@ const catalog = fileURLToPath(new URL('../native/GameCatalog.cs', import.meta.ur
 const processImage = fileURLToPath(new URL('../native/ProcessImage.cs', import.meta.url))
 const runningGames = fileURLToPath(new URL('../native/RunningGames.cs', import.meta.url))
 const trayPresence = fileURLToPath(new URL('../native/TrayPresence.cs', import.meta.url))
-const sourceHash = () => digest([source,catalog,processImage,runningGames,trayPresence].map(hash).join(''))
+const managed = fileURLToPath(new URL('../native/Managed.cs', import.meta.url))
+const sources = [source,catalog,processImage,runningGames,trayPresence,managed]
+const sourceHash = () => digest(sources.map(hash).join(''))
 const exe = file('probe.exe')
 const info = file('probe.json')
 const windows = process.platform === 'win32'
@@ -51,7 +53,7 @@ export function setup() {
     .map(lib => path.join(net, lib)).concat(['Windows.Media.winmd', 'Windows.Foundation.winmd'].map(lib => path.join(win, lib)))
   try {
     const result = spawnSync(path.join(net, 'csc.exe'), [
-      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), source, catalog, processImage, runningGames, trayPresence
+      '/nologo', '/optimize+', '/out:' + tmp, ...refs.map(lib => '/r:' + lib), ...sources
     ], { ...options, cwd: home, timeout: 30000 })
     if (result.status !== 0) throw Error('Could not build the Windows probe. ' +
       (result.error?.message || result.stdout || result.stderr))
@@ -63,7 +65,7 @@ export function setup() {
   }
 }
 
-export function sample(settings, pressure = false, inventory = false, {foregroundDetails=false} = {}) {
+export function sample(settings, pressure = false, inventory = false, {foregroundDetails=false, hook=false} = {}) {
   const status = probeStatus()
   if (status !== 'ready') return { unavailable: status }
   const { games, meetingApps, broadcastApps, mode, autoGames, excludedProcesses, disabledGames } = settings
@@ -73,11 +75,21 @@ export function sample(settings, pressure = false, inventory = false, {foregroun
     !settings.ignoreSignals.includes('runningGame')
   const r = spawnSync(exe, [], { ...options, cwd: home, timeout: 2500,
     input: JSON.stringify({ games, meetingApps, broadcastApps, pressure, mode, autoGames, inventory, foregroundDetails, checkRunningGames,
-      requireTray:settings.requireTray,
+      requireTray:settings.requireTray, gameExecutables:settings.gameExecutables,
+      skipLoadDuringGame:hook && !settings.ignoreSignals.includes('game') && !settings.ignoreSignals.includes('runningGame'),
       excludedProcesses:exclusions, disabledGames:disabledGames.filter(id=>!id.startsWith('manual:')) }) })
   if (r.status !== 0) return { unavailable: r.error?.code || 'probe failed' }
   try {
     const raw = JSON.parse(r.stdout)
     return raw && typeof raw === 'object' ? raw : { unavailable: 'invalid sample' }
   } catch { return { unavailable: 'invalid sample' } }
+}
+
+export function manage(settings,args) {
+  if (!windows || probeStatus() !== 'ready') throw Error('Run setup on Windows before managing workers.')
+  if (!args.length || !settings.managedTools.some(p => p.toLowerCase() === args[0].toLowerCase()))
+    throw Error('Specify a trusted absolute executable path enabled in managedTools.')
+  const result = spawnSync(exe,['--manage',...args],{stdio:'inherit',windowsHide:true,shell:false})
+  if (result.error) throw result.error
+  return result.status ?? 1
 }

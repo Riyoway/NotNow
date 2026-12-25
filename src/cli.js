@@ -20,6 +20,7 @@ const help = [
   '  notnow doctor | status | config    Inspect integrations, activity or settings',
   '  notnow enable | disable            Switch protection on or off',
   '  notnow mode all|game|game-running|fullscreen|game-or-fullscreen|game-pointer',
+  '  notnow manage EXE [ARGS...]        Run one opted-in Windows worker from managedTools',
   '  notnow games                       Count Steam and Epic install folders',
   '  notnow dnd on [--for 1h] [--reason meeting] | dnd off',
   '  notnow check KIND                  Get a decision without adding work',
@@ -170,6 +171,8 @@ export function run(command, args) {
   const [arg, options] = command === 'defer' ? parse(args, 1, ['agent','task','intent','depends']) :
     command === 'claim' ? parse(args, 1, ['agent','task']) : parse(args, command === 'status' ? 0 : 1)
   if (['check','defer'].includes(command) && !kinds.includes(arg)) throw Error('Unknown operation type. Run notnow help.')
+  if (command === 'check' && (cfg.policy[arg] === 'allow' ||
+      (!cfg.policy[arg] && ['safe','headless'].includes(arg)))) return {kind:arg, decision:'allow', reasons:[]}
   const pressure = command === 'status' || (cfg.mode === 'all' && (command === 'claim' || arg === 'heavy'))
   const raw = sample(cfg, pressure)
   return transaction(state => {

@@ -116,10 +116,10 @@ test('native checks protect for windowless Steam and Epic processes and release 
     async function start(target) {
       const child=spawn(target,[],{cwd:root,windowsHide:true,stdio:'ignore'})
       await once(child,'spawn')
-      children.push(child)
+      children.push({child,stop:target+'.stop'})
     }
     try {
-      write('Quiet.cs','class Quiet { static void Main() { System.Threading.Thread.Sleep(60000); } }')
+      write('Quiet.cs','class Quiet { static void Main() { string stop=System.Reflection.Assembly.GetExecutingAssembly().Location+".stop"; for(int i=0;i<600 && !System.IO.File.Exists(stop);i++) System.Threading.Thread.Sleep(100); } }')
       const steamFolder=path.join(root,'steamapps/common/FixtureSteam')
       const epicFolder=path.join(root,'FixtureEpic')
       write('steamapps/appmanifest_123.acf','"AppState" { "installdir" "FixtureSteam" }')
@@ -136,6 +136,9 @@ test('native checks protect for windowless Steam and Epic processes and release 
         'using System;',
         'using System.Linq;',
         'class Check { static void Main(string[] a) {',
+        '  if(a[0]=="helper"){ Console.Write(RunningGames.Helper(a[1])); return; }',
+        '  if(a[0]=="geometry"){ Console.Write(RunningGames.CoversMonitor(-1920,-200,0,880,-1920,-200,0,880) && !RunningGames.CoversMonitor(-1880,-190,-40,830,-1920,-200,0,880)); return; }',
+        '  if(a[0]=="runtime"){ Console.Write(RunningGames.BundledRuntime(a[1])); return; }',
         '  var group=new GameCatalog();',
         '  if(a[0]=="steam")group.Steam(Environment.CurrentDirectory,null);',
         '  if(a[0]=="epic")group.Epic(Environment.CurrentDirectory,null);',
@@ -152,6 +155,15 @@ test('native checks protect for windowless Steam and Epic processes and release 
       function check(source,state,registered='-',excluded='-') {
         return execFileSync(testExe,[source,state,registered,excluded],opts)
       }
+      assert.equal(check('geometry','-'),'True')
+      for (const name of ['wallpaper64','GameLauncher','EasyAntiCheat_EOS','CrashReportClient'])
+        assert.equal(check('helper',name),'True')
+      assert.equal(check('helper','AdventureGame'),'False')
+      assert.equal(check('runtime','C:\\Users\\user\\.minecraft\\runtime\\java-runtime-gamma\\windows-x64\\java-runtime-gamma\\bin\\javaw.exe'),'True')
+      assert.equal(check('runtime','D:\\IDE\\runtime\\java\\windows-x64\\java\\bin\\javaw.exe'),'False')
+      const helper=path.join(steamFolder,'UnityCrashHandler64.exe')
+      fs.copyFileSync(steamExe,helper)
+      await start(helper)
       assert.equal(check('steam','on'),'none')
       await start(steamExe)
       await start(epicExe)
@@ -173,16 +185,16 @@ test('native checks protect for windowless Steam and Epic processes and release 
       const decision=JSON.parse(execFileSync(process.execPath,[cli,'check','browser','--json'],{...opts,env}))
       assert.equal(decision.decision,'defer')
       assert.deepEqual(decision.reasons,['runningGame'])
-      const exited=once(children[0],'exit')
-      children[0].kill()
+      const exited=once(children[1].child,'exit')
+      fs.writeFileSync(children[1].stop,'')
       await exited
       const clear=JSON.parse(execFileSync(process.execPath,[cli,'check','browser','--json'],{...opts,env}))
       assert.equal(clear.decision,'allow')
     } finally {
-      for (const child of children) {
+      for (const {child,stop} of children) {
         if (child.exitCode==null && child.signalCode==null) {
           const exited=once(child,'exit')
-          child.kill()
+          fs.writeFileSync(stop,'')
           await exited
         }
       }

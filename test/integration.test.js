@@ -93,6 +93,10 @@ test('Windows setup keeps ordinary samples identity-free and can identify the fo
     if (!pressure) assert.equal(data.cpu,undefined)
     else assert.ok(data.cpu>=0 && data.cpu<=100)
   }
+  const gaming = sample({...defaults,games:['node'],autoGames:false},true,false,{hook:true})
+  assert.equal(gaming.runningGame,true)
+  assert.equal(gaming.cpu,undefined)
+  assert.equal(gaming.gpu,undefined)
   const active = sample(defaults,false,false,{foregroundDetails:true})
   assert.equal(active.unavailable,undefined)
   if (!active.foregroundExe) {
@@ -280,4 +284,51 @@ test('settings that cannot round-trip stay untouched', () => {
 test('tampered helpers are rejected before launch', {skip:platform!=='windows'}, () => {
   fs.appendFileSync(path.join(home,'probe.exe'),'changed')
   assert.match(sample(defaults).unavailable,/probe changed/)
+})
+
+test('quiet work survives corrupt state, failed probes and config errors across adapters', () => {
+  const dir = path.join(root,'damaged')
+  const env = {...process.env,NOTNOW_HOME:dir}
+  write(path.join(dir,'state.json'),{version:99})
+  for (const [agent,spec] of Object.entries(adapters)) {
+    if (!spec.event) continue
+    const request = body => {
+      const r = invoke(['hook',agent,spec.event],JSON.stringify(body),env)
+      assert.equal(r.status,0,r.stderr)
+      return JSON.parse(r.stdout)
+    }
+    assert.deepEqual(request(payload('ok','git diff')),spec.pass || {})
+    assert.deepEqual(request({tool_name:'Edit',tool_input:{}}),spec.pass || {})
+    assert.deepEqual(request(payload('ok','playwright test one.spec.ts --workers=1')),spec.pass || {})
+    assert.match(JSON.stringify(request(payload('fail','cargo build --release'))),/notnow doctor/)
+    if (spec.prompt) assert.deepEqual(JSON.parse(invoke(['hook',agent,spec.prompt],'{}',env).stdout),{})
+  }
+  write(path.join(dir,'config.json'),{mode:'invalid'})
+  const ask = cmd => JSON.parse(invoke(['hook','codex','PreToolUse'],JSON.stringify(payload('bad',cmd)),env).stdout)
+  assert.deepEqual(ask('node --test'),{})
+  assert.equal(ask('start notepad').hookSpecificOutput.permissionDecision,'deny')
+  assert.deepEqual(read(path.join(dir,'state.json')),{version:99})
+  const broken = () => { throw Error('failed detector') }
+  assert.throws(()=>hook('codex','PreToolUse',payload('probe-failed','cargo build'),broken),/failed detector/)
+  assert.deepEqual(hook('codex','PreToolUse',payload('probe-failed','git status'),broken),{})
+})
+
+test('concurrent hook retries consume only one approval and keep hints out of the queue',async()=>{
+  const dir=path.join(root,'concurrent-hooks')
+  const env={...process.env,NOTNOW_HOME:dir}
+  write(path.join(dir,'state.json'),{version:1,enabled:true,dnd:{reason:'game'},until:{},items:[]})
+  const body=JSON.stringify(payload('race','cargo build --release'))
+  const ask=()=>new Promise((resolve,reject)=>{
+    const child=execFile(process.execPath,[cli,'hook','codex','PreToolUse'],{env,cwd:root,windowsHide:true},
+      (err,stdout)=>err ? reject(err) : resolve(JSON.parse(stdout)))
+    child.stdin.end(body)
+  })
+  const denials=await Promise.all([ask(),ask(),ask()])
+  for (const r of denials) assert.match(r.hookSpecificOutput.permissionDecisionReason,/cargo check/)
+  const state=read(path.join(dir,'state.json'))
+  assert.equal(state.items.length,1)
+  assert.doesNotMatch(JSON.stringify(state),/cargo|release/)
+  assert.equal(invoke(['resume',state.items[0].id,'--now'],undefined,env).status,0)
+  const retries=await Promise.all([ask(),ask()])
+  assert.equal(retries.filter(r=>!r.hookSpecificOutput).length,1)
 })

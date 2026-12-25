@@ -37,10 +37,21 @@ try {
       if (result.unavailable || result.idleMs == null) throw Error('Missing activity sample.')
     })
   }
-  run(['dnd','on'])
+
   const check = command => run(['hook','codex','PreToolUse'],{
     tool_name:'Bash',session_id:'bench',tool_input:{command}
   })
+  run(['disable'])
+  measure('disabled hook', () => { if (check('cargo build --release').hookSpecificOutput) throw Error('Unexpected denial.') })
+  run(['enable'])
+  if (ready) {
+    // The benchmark's own Node process stands in for a running game in this isolated home.
+    fs.writeFileSync(path.join(root,'config.json'),JSON.stringify({games:['node'],autoGames:false}))
+    measure('heavy hook, synthetic game', () => {
+      if (check('cargo build --release').hookSpecificOutput?.permissionDecision !== 'deny') throw Error('Expected denial.')
+    })
+  }
+  run(['dnd','on'])
   measure('safe hook', () => { if (check('git status').hookSpecificOutput) throw Error('Unexpected denial.') })
   measure('GUI denial', () => {
     if (check('playwright test --headed').hookSpecificOutput?.permissionDecision !== 'deny') throw Error('Expected denial.')

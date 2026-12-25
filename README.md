@@ -49,7 +49,7 @@ The first launch builds the desktop helper locally. The Windows tray waits for c
 
 | Client | Tool gate | Review in conversation |
 | --- | --- | --- |
-| Codex CLI, Claude Code | PreToolUse denial, tested with real local CLIs and synthetic model replies | UserPromptSubmit context |
+| Codex CLI, Claude Code CLI | PreToolUse denial, tested with real local CLIs and synthetic model replies | UserPromptSubmit context |
 | Gemini CLI | BeforeTool denial, protocol tested | BeforeAgent context |
 | Cursor version 1 hooks | preToolUse denial, protocol tested | Manual |
 | GitHub Copilot CLI | preToolUse denial, protocol tested | Manual |
@@ -77,6 +77,12 @@ Choose a detection mode in the sidebar. **Test detection** shows which signals a
 | All signals | Use all default signals, including running games, media, calls and recent input |
 
 The mode persists. Manual DND, missing-signal safeguards and the default 30-second cooldown still apply. A launcher may include non-game software. Add unrecognized executable names to `games` or set `autoGames` to false for manual matching.
+
+### Keep developing during a game
+
+Hooks inspect common package scripts and compound commands without running them. A production bundle or wide build can wait while Git, editing, logs, focused tests and isolated headless checks continue. A denial suggests a smaller check. It never schedules the original command.
+
+For a dedicated runtime, set `gameExecutables` to exact Windows paths. Automatic detection recognizes the usual bundled Minecraft Java runtime and skips known helpers such as Wallpaper Engine. For optional priority control, add a trusted worker path to `managedTools` in `config.json`, then start it with `notnow manage "C:\Tools\ffmpeg.exe" ...`. Only that new worker is managed. Its Normal priority drops during a detected game and returns after exit. Remove the path to opt out. See [supported workers and limits](docs/architecture.md#managed-workers).
 
 ## Advanced commands
 

@@ -49,7 +49,7 @@ npx -y github:Riyoway/NotNow
 
 | クライアント | 実行前の制御 | 会話での再確認 |
 | --- | --- | --- |
-| Codex CLI、Claude Code | PreToolUseで拒否。実際のCLIと模擬モデル応答で確認済み | UserPromptSubmitで情報を追加 |
+| Codex CLI、Claude Code CLI | PreToolUseで拒否。実際のCLIと模擬モデル応答で確認済み | UserPromptSubmitで情報を追加 |
 | Gemini CLI | BeforeToolで拒否。通信仕様に基づくテスト済み | BeforeAgentで情報を追加 |
 | Cursor バージョン1のフック | preToolUseで拒否。通信仕様に基づくテスト済み | 手動 |
 | GitHub Copilot CLI | preToolUseで拒否。通信仕様に基づくテスト済み | 手動 |
@@ -77,6 +77,14 @@ npmではWindows以外へのインストールをブロックします。OSを�
 | すべて | 起動中のゲーム、動画、通話、直近の入力などをすべて判定 |
 
 設定は保存されます。手動保護、検出不能時の保護、既定の30秒間の解除猶予は引き続き有効です。ゲーム以外のソフトが含まれる場合もあります。未検出のゲームは設定の `games` に実行ファイル名を追加できます。手動登録だけで照合する場合は `autoGames` を false にします。
+
+### ゲーム中も開発を続ける
+
+フックはパッケージスクリプトや複合コマンドを実行せずに解析します。本番ビルドや並列数の多い処理を保留した場合は、範囲を絞った確認方法を提案します。通常の編集、Git操作、ログ確認、軽いテスト、分離したヘッドレス操作は原則続行できます。保留した処理は自動実行しません。
+
+専用ランタイムは `config.json` の `gameExecutables` に絶対パスを登録できます。Minecraft付属の標準的なJavaランタイムも自動検出し、Wallpaper Engineなどの常駐ツールは自動判定から除外します。
+
+優先度制御は既定で無効です。`managedTools` に信頼できる実行ファイルの絶対パスを登録し、`notnow manage "C:\Tools\ffmpeg.exe" ...` のように新規起動したワーカーだけが対象です。ゲームを検出すると通常のCPU優先度を一段下げ、終了後に戻します。登録を削除すると次回の確認時に制御を解除します。[対応ツールと制約（英語）](docs/architecture.md#managed-workers)もご確認ください。
 
 ## 詳細操作用のコマンド
 
